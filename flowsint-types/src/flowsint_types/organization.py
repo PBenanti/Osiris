@@ -77,6 +77,35 @@ class Organization(FlowsintType):
         title="Ultimate Parent Exception",
     )
 
+    # Osiris: presenza in liste di sanzioni e di rischio (OpenSanctions)
+    opensanctions_id: Optional[str] = Field(
+        None, description="Entity identifier in OpenSanctions", title="OpenSanctions ID"
+    )
+    opensanctions_url: Optional[str] = Field(
+        None, description="Entity page on OpenSanctions", title="OpenSanctions URL"
+    )
+    watchlist_topics: Optional[str] = Field(
+        None,
+        description="Risk topics the entity is listed under (e.g. sanction, debarment)",
+        title="Watchlist Topics",
+    )
+    watchlist_programs: Optional[str] = Field(
+        None, description="Sanctions programs naming the entity", title="Programs"
+    )
+    watchlist_datasets: Optional[str] = Field(
+        None, description="Source lists the entity appears in", title="Source Lists"
+    )
+    watchlist_target: Optional[bool] = Field(
+        None,
+        description="True if listed as a risk target, false if only a related party",
+        title="Listed As Target",
+    )
+    match_score: Optional[float] = Field(
+        None,
+        description="Confidence that this entity is the one searched for (not a risk score)",
+        title="Match Score",
+    )
+
     @model_validator(mode="before")
     @classmethod
     def convert_string_to_dict(cls, data: Any) -> Any:

@@ -120,6 +120,15 @@ Prima fonte collegata: il registro LEI di [GLEIF](https://www.gleif.org/)
 | `org_to_parents` | un'organizzazione con LEI | controllante diretta e ultima dichiarate, oppure il motivo per cui non ne dichiara |
 | `org_to_children` | un'organizzazione con LEI | le entità che la dichiarano come controllante diretta (prime 200) |
 
+| `org_to_sanctions` | un'organizzazione (meglio se con LEI e giurisdizione) | le voci di liste di sanzioni e di rischio che potrebbero corrisponderle, legate da `POSSIBLY_SAME_AS` come **ipotesi** |
+
+`org_to_sanctions` interroga [OpenSanctions](https://www.opensanctions.org/)
+e richiede una chiave, da salvare nel Vault con il nome `OPENSANCTIONS_API_KEY`.
+Ogni organizzazione verificata consuma un credito del conto. I dati sono in
+licenza CC BY-NC 4.0. Il punteggio riportato sul nodo misura la somiglianza
+con l'entità cercata, non il rischio; l'assenza di risultati non prova
+l'assenza da ogni lista.
+
 Uso tipico: nodo Organization con il nome, `org_to_lei`, scelta dell'entità
 giusta tra i candidati, poi `org_to_parents` e `org_to_children` su quella.
 
