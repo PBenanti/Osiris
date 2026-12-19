@@ -138,6 +138,7 @@ ACTION = {
     "confirm_hypothesis": "ipotesi confermata",
     "reject_hypothesis": "ipotesi scartata",
     "rate_source": "fonte valutata",
+    "advise": "consultato l’assistente",
     "add_watch": "osservazione avviata",
     "remove_watch": "osservazione rimossa",
     "watch_change": "novità da un ricontrollo",

@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Hypotheses } from './hypotheses'
-import { CaseSearch, CaseSources, CaseWatches } from './case-tools'
+import { CaseAssistant, CaseSearch, CaseSources, CaseWatches } from './case-tools'
 import { caseService, type AuditEntry, type CaseCreate } from '@/api/case-service'
 
 const MIN_PURPOSE = 20
@@ -58,6 +58,8 @@ function describe(entry: AuditEntry): { what: string; detail: string } {
       return { what: 'Ipotesi scartata', detail: entry.target }
     case 'rate_source':
       return { what: 'Fonte valutata', detail: entry.target }
+    case 'advise':
+      return { what: 'Assistente consultato', detail: entry.target }
     case 'add_watch':
       return { what: 'Osservazione avviata', detail: entry.target }
     case 'remove_watch':
@@ -92,6 +94,7 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
   const [showTimeline, setShowTimeline] = useState(false)
   const [showSources, setShowSources] = useState(false)
   const [showWatches, setShowWatches] = useState(false)
+  const [showAssistant, setShowAssistant] = useState(false)
   const [sketchId, setSketchId] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -243,7 +246,7 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
             {count(current.n_sources, 'raccolta', 'raccolte')}
           </p>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex max-w-md flex-wrap justify-end gap-2">
           <Button
             variant="ghost"
             size="sm"
@@ -254,6 +257,9 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setShowSources((v) => !v)}>
             {showSources ? 'Nascondi fonti' : 'Fonti'}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setShowAssistant((v) => !v)}>
+            {showAssistant ? 'Nascondi assistente' : 'Assistente'}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setShowWatches((v) => !v)}>
             {showWatches ? 'Nascondi osservazioni' : 'Osservazioni'}
@@ -326,6 +332,11 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
       {showSources && (
         <div className="mt-4 border-t pt-3">
           <CaseSources caseId={current.id} canRate={canEdit && current.collectable} />
+        </div>
+      )}
+      {showAssistant && (
+        <div className="mt-4 border-t pt-3">
+          <CaseAssistant caseId={current.id} canAsk={canEdit} />
         </div>
       )}
       {showWatches && (

@@ -94,6 +94,20 @@ export type Watch = {
   last_error: string
 }
 
+export type Advice = {
+  ready: boolean
+  error?: string
+  model?: string
+  considered?: number
+  discarded?: number
+  truncated?: boolean
+  observations?: {
+    kind: 'lacuna' | 'contraddizione' | 'pista'
+    text: string
+    references: { id: string; text: string }[]
+  }[]
+}
+
 export type CaseCreate = {
   title: string
   purpose: string
@@ -192,6 +206,12 @@ export const caseService = {
   },
   runWatch: async (caseId: string, watchId: string): Promise<{ id: string }> => {
     return fetchWithAuth(`/api/cases/${caseId}/watches/${watchId}/run`, { method: 'POST' })
+  },
+  askAssistant: async (caseId: string): Promise<{ id: string }> => {
+    return fetchWithAuth(`/api/cases/${caseId}/assistant`, { method: 'POST' })
+  },
+  readAssistant: async (caseId: string, taskId: string): Promise<Advice> => {
+    return fetchWithAuth(`/api/cases/${caseId}/assistant/${taskId}`, { method: 'GET' })
   },
   audit: async (caseId: string): Promise<AuditEntry[]> => {
     return fetchWithAuth(`/api/cases/${caseId}/audit`, { method: 'GET' })

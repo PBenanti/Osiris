@@ -84,6 +84,8 @@ services:
       - SSRF_ALLOWED_PRIVATE_HOSTS=${SSRF_ALLOWED_PRIVATE_HOSTS:-}
       - NEO4J_URI_BOLT=bolt://neo4j:7687
       - OSIRIS_ARCHIVE_DIR=/data/osiris-archive
+      - OLLAMA_URL=http://ollama:11434
+      - OSIRIS_LLM_MODEL=${OSIRIS_LLM_MODEL:-llama3.2}
       - NEO4J_USERNAME=${NEO4J_USERNAME}
       - NEO4J_PASSWORD=${NEO4J_PASSWORD}
       - AUTH_SECRET=${AUTH_SECRET}
@@ -101,6 +103,17 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - flowsint_network
+
+  # Osiris: modello linguistico in locale per l'assistente d'indagine. Senza
+  # scheda grafica risponde in minuti; i dati del caso non escono da qui.
+  ollama:
+    image: ollama/ollama
+    container_name: osiris-ollama-dev
+    restart: unless-stopped
+    volumes:
+      - ollama_dev:/root/.ollama
     networks:
       - flowsint_network
 
@@ -126,6 +139,8 @@ services:
       - SSRF_ALLOWED_PRIVATE_HOSTS=${SSRF_ALLOWED_PRIVATE_HOSTS:-}
       - NEO4J_URI_BOLT=bolt://neo4j:7687
       - OSIRIS_ARCHIVE_DIR=/data/osiris-archive
+      - OLLAMA_URL=http://ollama:11434
+      - OSIRIS_LLM_MODEL=${OSIRIS_LLM_MODEL:-llama3.2}
       - NEO4J_USERNAME=${NEO4J_USERNAME}
       - NEO4J_PASSWORD=${NEO4J_PASSWORD}
       - MASTER_VAULT_KEY_V1=${MASTER_VAULT_KEY_V1}
@@ -191,3 +206,4 @@ volumes:
   neo4j_import_dev:
   neo4j_plugins_dev:
   osiris_archive_dev:
+  ollama_dev:

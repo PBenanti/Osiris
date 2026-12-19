@@ -403,3 +403,37 @@ def test_watches_are_added_listed_run_and_removed(client, db_session, monkeypatc
     assert client.delete(f"{base}/{watch['id']}", headers=headers).status_code == 204
     assert client.get(base, headers=headers).json() == []
     assert client.delete(f"{base}/{watch['id']}", headers=headers).status_code == 404
+
+
+def test_the_assistant_is_asked_in_the_background_and_read_later(
+    client, db_session, monkeypatch
+):
+    from unittest.mock import MagicMock
+
+    from flowsint_core.core.celery import celery
+
+    headers, url = _seed(db_session)
+    case = client.post(url, json=PAYLOAD, headers=headers).json()
+    stranger, _ = _seed(db_session)
+    base = f"/api/cases/{case['id']}/assistant"
+    monkeypatch.setattr(celery, "send_task", MagicMock(return_value=MagicMock(id="t1")))
+    pending = MagicMock()
+    pending.ready.return_value = False
+    done = MagicMock()
+    done.ready.return_value = True
+    done.failed.return_value = False
+    done.result = {"model": "m", "observations": [], "discarded": 2}
+    states = iter([pending, done])
+    monkeypatch.setattr(celery, "AsyncResult", lambda _id: next(states))
+
+    assert client.post(base, headers=stranger).status_code == 403
+    asked = client.post(base, headers=headers)
+    assert asked.status_code == 202 and asked.json() == {"id": "t1"}
+    celery.send_task.assert_called_once_with("osiris_advise", args=[case["id"]])
+    assert client.get(f"{base}/t1", headers=headers).json() == {"ready": False}
+    assert client.get(f"{base}/t1", headers=headers).json() == {
+        "ready": True,
+        "model": "m",
+        "observations": [],
+        "discarded": 2,
+    }

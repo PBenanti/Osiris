@@ -524,3 +524,34 @@ def run_watch_now(
         raise HTTPException(status_code=404, detail="Osservazione non trovata.")
     task = celery.send_task("osiris_run_watch", args=[watch_id])
     return {"id": task.id}
+
+
+@router.post("/{case_id}/assistant", status_code=202)
+def ask_assistant(
+    case_id: str,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    """Chiede al modello locale lacune, contraddizioni e piste. La risposta
+    arriva dopo: si legge con la rotta sottostante."""
+    _owned_case(db, store, current_user, case_id, "update")
+    task = celery.send_task("osiris_advise", args=[case_id])
+    return {"id": task.id}
+
+
+@router.get("/{case_id}/assistant/{task_id}")
+def read_assistant(
+    case_id: str,
+    task_id: str,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    _owned_case(db, store, current_user, case_id, "read")
+    result = celery.AsyncResult(task_id)
+    if not result.ready():
+        return {"ready": False}
+    if result.failed():
+        return {"ready": True, "error": "L'assistente si è interrotto."}
+    return {"ready": True, **(result.result or {})}

@@ -319,6 +319,37 @@ Il rapporto è un'esposizione ordinata dei dati, non un testo argomentato.
 Proprietà e relazioni note compaiono in italiano; quelle non ancora tradotte
 restano con il nome tecnico.
 
+## Assistente d'indagine (modello locale)
+
+«Assistente» nel riquadro del caso fa leggere le asserzioni a un modello
+linguistico eseguito in locale da Ollama (servizio `ollama` del compose) e ne
+riceve lacune, contraddizioni e piste. Nessun dato del caso esce dalla
+macchina: l'assistente non usa i fornitori esterni della chat di Flowsint.
+
+- Il modello va scaricato una volta, a servizi avviati:
+  `docker compose -f docker-compose.dev.yml exec ollama ollama pull llama3.2`
+  (circa 2 GB). Per un altro modello impostare `OSIRIS_LLM_MODEL` nel file
+  `.env` e scaricarlo allo stesso modo. Modelli più grandi ragionano meglio e
+  chiedono più memoria: `llama3.2` gira con 8 GB, uno da 8 miliardi di
+  parametri ne vuole 16.
+- Senza scheda grafica la risposta arriva in minuti. La richiesta gira nel
+  worker e l'interfaccia la attende.
+- Ogni asserzione è passata al modello con una sigla; ogni osservazione deve
+  citarne almeno una. Le osservazioni senza rinvio valido sono scartate e
+  contate. Sotto ciascuna l'interfaccia mostra le asserzioni citate.
+- L'assistente non scrive asserzioni. La consultazione va a registro con il
+  nome del modello e il numero di osservazioni tenute e scartate.
+- Al modello arrivano al più 300 asserzioni; le ipotesi scartate nel vaglio
+  sono escluse.
+
+Limite da tenere presente: il rinvio garantisce che l'osservazione poggi su
+un'asserzione esistente, non che la legga correttamente. Un modello piccolo
+può citare un'asserzione e travisarla; per questo il testo citato è sempre a
+vista.
+
+API: `POST /api/cases/{id}/assistant` restituisce un identificativo;
+`GET /api/cases/{id}/assistant/{task_id}` restituisce la risposta quando è pronta.
+
 ## Test
 
     uv sync --all-packages --all-groups

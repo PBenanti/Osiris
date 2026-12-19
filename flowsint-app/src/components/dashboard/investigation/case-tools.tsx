@@ -304,3 +304,80 @@ export function CaseWatches({ caseId, canEdit, sketches }: CaseWatchesProps) {
     </div>
   )
 }
+
+const OBSERVATION: Record<string, string> = {
+  lacuna: 'Lacuna',
+  contraddizione: 'Contraddizione',
+  pista: 'Pista'
+}
+
+// Osiris: un modello linguistico in locale legge le asserzioni del caso e
+// propone lacune, contraddizioni e piste. Ogni osservazione mostra le
+// asserzioni su cui poggia; quelle senza rinvio sono già state scartate.
+export function CaseAssistant({ caseId, canAsk }: { caseId: string; canAsk: boolean }) {
+  const [taskId, setTaskId] = useState<string | null>(null)
+  const ask = useMutation({
+    mutationFn: () => caseService.askAssistant(caseId),
+    onSuccess: (task) => setTaskId(task.id),
+    onError: (e: Error) => toast.error(e.message)
+  })
+  const { data: advice } = useQuery({
+    queryKey: ['osiris-assistant', caseId, taskId],
+    queryFn: () => caseService.readAssistant(caseId, taskId!),
+    enabled: !!taskId,
+    refetchInterval: (query) => (query.state.data?.ready ? false : 5000)
+  })
+  const waiting = !!taskId && !advice?.ready
+
+  return (
+    <div className="space-y-3 text-xs">
+      <div className="flex items-center gap-3">
+        {canAsk && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={ask.isPending || waiting}
+            onClick={() => ask.mutate()}
+          >
+            {waiting ? 'Il modello sta leggendo il caso…' : 'Chiedi all’assistente'}
+          </Button>
+        )}
+        <span className="text-muted-foreground">
+          Modello in locale: i dati non lasciano la macchina. Può richiedere alcuni minuti.
+        </span>
+      </div>
+      {advice?.ready && advice.error && <p className="text-destructive">{advice.error}</p>}
+      {advice?.ready && !advice.error && (
+        <div className="space-y-3">
+          {(advice.observations ?? []).length === 0 && (
+            <p className="text-muted-foreground">
+              Nessuna osservazione fondata sulle asserzioni del caso.
+            </p>
+          )}
+          <ul className="space-y-3">
+            {(advice.observations ?? []).map((item, i) => (
+              <li key={i}>
+                <div className="text-foreground">
+                  <span className="font-medium">{OBSERVATION[item.kind] ?? item.kind}.</span>{' '}
+                  {item.text}
+                </div>
+                <ul className="mt-1 space-y-0.5 border-l pl-2 text-muted-foreground">
+                  {item.references.map((ref) => (
+                    <li key={ref.id}>{ref.text}</li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+          <p className="text-muted-foreground">
+            {advice.model} · {advice.considered} asserzioni lette
+            {advice.truncated && ' (il caso ne ha di più)'}
+            {(advice.discarded ?? 0) > 0 &&
+              ` · ${advice.discarded} osservazioni scartate perché senza rinvio valido`}
+            . Sono proposte di un modello, da verificare: non entrano nel caso.
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
