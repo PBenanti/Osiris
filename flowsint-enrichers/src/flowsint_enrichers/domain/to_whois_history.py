@@ -21,7 +21,9 @@ load_dotenv()
 
 @flowsint_enricher
 class DomainToWhoisHistoryEnricher(Enricher):
-    """[WHOISXML] Takes a domain and returns WHOIS history records (registrants, registrars, organizations, contacts)."""
+    """[FUORI PERIMETRO] [WHOISXML] Takes a domain and returns WHOIS history records (registrants, registrars, organizations, contacts)."""
+
+    OUT_OF_SCOPE = "può restituire nomi e recapiti di intestatari di domini, cioè dati personali fuori dal perimetro di Osiris."
 
     InputType = Domain
     OutputType = Whois

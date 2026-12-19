@@ -47,6 +47,11 @@ Flowsint fino a quel punto.
   periodo di ciascuna carica.
 - Tipi nuovi: `Tender`, `Officeholder`, `PublicOffice`.
 
+#### Fuori perimetro, attivi
+
+- `domain_to_history`, `domain_to_whois_history`, `email_to_domains`: marcati
+  `[FUORI PERIMETRO]` nella descrizione e nel log di ogni esecuzione.
+
 #### Rimosso
 
 - Moduli su individui, telefoni, account social e username.

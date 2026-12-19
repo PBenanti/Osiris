@@ -257,3 +257,21 @@ def test_a_bare_name_is_resolved_only_when_one_officeholder_bears_it(
     )
     assert results == [] and recorder.nodes == []
     assert "2 persone" in logs.info.call_args[0][1]["message"]
+
+
+def test_inherited_modules_outside_the_perimeter_say_so():
+    from flowsint_enrichers import load_all_enrichers
+
+    load_all_enrichers()
+    flagged = {
+        name for name, cls in ENRICHER_REGISTRY._enrichers.items() if cls.OUT_OF_SCOPE
+    }
+    assert flagged == {
+        "domain_to_history",
+        "domain_to_whois_history",
+        "email_to_domains",
+    }
+    for name in flagged:
+        cls = ENRICHER_REGISTRY._enrichers[name]
+        assert cls.__doc__.startswith("[FUORI PERIMETRO]")
+        assert "intestatari" in cls.OUT_OF_SCOPE

@@ -235,10 +235,15 @@ Quando la fonte conosce solo l'anno di una carica, l'inizio è riportato al
 | `email_to_domain` | calcolo | no | dominio dell'indirizzo |
 | `email_to_domains` | Whoxy | sì | domini registrati con quell'indirizzo |
 
-I contatti dell'intestatario presenti in RDAP non vengono letti. I moduli di
-storico WHOIS, ereditati, possono invece restituire nomi e recapiti di
-intestatari: vanno usati sui domini di organizzazioni, e sono candidati alla
-rimozione.
+I contatti dell'intestatario presenti in RDAP non vengono letti.
+
+**Moduli fuori perimetro.** Tre moduli ereditati restano attivi per scelta e
+sono marcati `[FUORI PERIMETRO]`: `domain_to_history`,
+`domain_to_whois_history` ed `email_to_domains`. Possono restituire nomi e
+recapiti di intestatari di domini, cioè dati personali che il perimetro di
+Osiris esclude. L'avviso compare nella descrizione del modulo, al momento di
+sceglierlo, e nel log dello sketch a ogni esecuzione. Per il resto funzionano
+come gli altri: passano dal caso e vanno a registro.
 
 `ip_to_ports` esegue una scansione attiva: va usato solo su sistemi per cui
 si ha titolo.

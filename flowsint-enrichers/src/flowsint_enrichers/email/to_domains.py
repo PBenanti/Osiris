@@ -22,7 +22,9 @@ WHOXY_API_KEY = os.getenv("WHOXY_API_KEY")
 
 @flowsint_enricher
 class EmailToDomainsEnricher(Enricher):
-    """[WHOXY] Takes an email and returns the domains it registered."""
+    """[FUORI PERIMETRO] [WHOXY] Takes an email and returns the domains it registered."""
+
+    OUT_OF_SCOPE = "può restituire nomi e recapiti di intestatari di domini, cioè dati personali fuori dal perimetro di Osiris."
 
     # Define types as class attributes - base class handles schema generation automatically
     InputType = Email

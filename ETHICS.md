@@ -43,6 +43,17 @@ L'uso personale dello strumento non cambia questo perimetro.
 I moduli di Flowsint che cercavano username, account social, numeri di
 telefono, credenziali e dati da violazioni sono stati rimossi.
 
+## Eccezione dichiarata
+
+Tre moduli ereditati restano attivi pur essendo fuori da questo perimetro:
+`domain_to_history`, `domain_to_whois_history` ed `email_to_domains`. Lavorano
+sullo storico delle registrazioni dei domini e possono restituire nomi e
+recapiti di intestatari, che possono essere persone fisiche. Sono marcati
+`[FUORI PERIMETRO]` nella descrizione e nel log di ogni esecuzione. Le
+garanzie di minimizzazione descritte sopra non valgono per ciò che
+restituiscono: chi li lancia ne valuta la necessità rispetto alla finalità
+del caso.
+
 ## Come si interrogano le fonti
 
 Solo attraverso interfacce ufficiali e programmi per ricercatori, nel rispetto

@@ -486,8 +486,11 @@ accesso, riquadro del caso, rifiuto del lancio senza caso, lancio di
 - Tipi ereditati fuori perimetro ancora nello schema: Individual, Phone,
   Username, SocialAccount, Credential, Leak, Breach, CreditCard, BankAccount,
   Gravatar. Nessun modulo li produce; si possono creare a mano.
-- Moduli ereditati che possono restituire dati di intestatari:
-  `domain_to_history`, `domain_to_whois_history`, `email_to_domains`.
+- Tre moduli ereditati sono fuori dal perimetro e restano attivi per scelta:
+  `domain_to_history`, `domain_to_whois_history`, `email_to_domains` possono
+  restituire nomi e recapiti di intestatari di domini. Portano l'attributo
+  `OUT_OF_SCOPE`: la descrizione comincia con `[FUORI PERIMETRO]` e ogni
+  esecuzione scrive l'avviso nel log dello sketch.
 - Cariche degli eletti solo da Wikidata; mancano Camera, Senato, Parlamento
   europeo.
 - Nessuna notifica per le osservazioni; nessun OCR; nessuna mappa per le

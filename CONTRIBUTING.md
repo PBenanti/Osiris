@@ -8,6 +8,8 @@ mette mano, persona o assistente, perché le modifiche restino coerenti.
 1. **Perimetro.** Nessun modulo che cerchi recapiti, account, indirizzi,
    credenziali o dati da violazioni. Una persona entra solo come
    `Officeholder`, legata a un ente da un ruolo. Vedere [ETHICS.md](ETHICS.md).
+   Un modulo che resta attivo fuori dal perimetro lo dichiara con l'attributo
+   `OUT_OF_SCOPE` e con `[FUORI PERIMETRO]` in testa alla descrizione.
 2. **Provenienza.** Un modulo nuovo archivia la risposta grezza con
    `self.evidence(...)` e dichiara un grado di affidabilità.
 3. **Nomi.** Una corrispondenza per nome si registra con `hypothesis=True`.

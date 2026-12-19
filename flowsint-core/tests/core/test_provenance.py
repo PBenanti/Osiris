@@ -448,3 +448,29 @@ def test_a_role_keeps_its_period_and_enters_the_timeline(world):
         ("2014-05-09", "presidente di → Alfa"),
         ("2020-01-01", "presidente di → Alfa"),
     ]
+
+
+def test_a_module_outside_the_perimeter_warns_in_the_log_and_still_runs(world):
+    class Flagged(DomainToIp):
+        OUT_OF_SCOPE = "può restituire dati di intestatari."
+
+    store, session, investigation_id, sketch_id = world
+    case = store.open_case(
+        "Alfa",
+        PURPOSE,
+        date.today() + timedelta(days=30),
+        investigation_id=investigation_id,
+    )
+
+    asyncio.run(
+        Flagged(sketch_id, "scan-1", graph_service=MagicMock()).execute(["example.org"])
+    )
+
+    messages = [
+        call.args[1]["message"]
+        for call in enricher_base.Logger.method_calls
+        if call.args and isinstance(call.args[1], dict)
+    ]
+    assert any(m.startswith("[FUORI PERIMETRO] domain_to_ip") for m in messages)
+    assert session.query(Assertion).filter_by(case_id=case.id).count() > 0
+    assert DomainToIp.OUT_OF_SCOPE is None

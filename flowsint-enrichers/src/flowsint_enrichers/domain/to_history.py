@@ -21,7 +21,9 @@ load_dotenv()
 
 @flowsint_enricher
 class DomainToHistoryEnricher(Enricher):
-    """[WHOXY] Takes a domain and returns history infos about it (history, organization, owners, emails, etc.)."""
+    """[FUORI PERIMETRO] [WHOXY] Takes a domain and returns history infos about it (history, organization, owners, emails, etc.)."""
+
+    OUT_OF_SCOPE = "può restituire nomi e recapiti di intestatari di domini, cioè dati personali fuori dal perimetro di Osiris."
 
     # Define types as class attributes - base class handles schema generation automatically
     InputType = Domain

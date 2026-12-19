@@ -114,6 +114,11 @@ class Enricher(ABC):
     Subclasses can override input_schema() or output_schema() if needed for special cases.
     """
 
+    # Osiris: un modulo ereditato che può restituire dati fuori dal perimetro
+    # dichiarato in ETHICS.md lo dice qui. Resta attivo; l'avviso compare nella
+    # descrizione del modulo e nel log di ogni esecuzione.
+    OUT_OF_SCOPE: Optional[str] = None
+
     # Abstract type aliases that must be defined in subclasses for runtime use
     InputType = NotImplemented
     OutputType = NotImplemented
@@ -436,6 +441,14 @@ class Enricher(ABC):
     async def execute(self, values: List[Any]) -> List[Dict[str, Any]]:
         if self.name() != "enricher_orchestrator":
             Logger.info(self.sketch_id, {"message": f"Enricher {self.name()} started."})
+            if self.OUT_OF_SCOPE:
+                Logger.warn(
+                    self.sketch_id,
+                    {
+                        "message": f"[FUORI PERIMETRO] {self.name()}: "
+                        f"{self.OUT_OF_SCOPE}"
+                    },
+                )
         recorder_session = None
         if self.name() != "enricher_orchestrator":
             self._recorder, recorder_session = open_recorder(

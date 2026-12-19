@@ -53,11 +53,18 @@ funzionano e passano dal caso, ma archiviano solo ciò che hanno estratto.
 | `domain_to_tls` | Ereditato | [httpx](https://github.com/projectdiscovery/httpx) | no | dati del certificato |
 | `domain_to_website` | Ereditato | richiesta HTTP | no | sito |
 | `domain_to_asn` | Ereditato | [asnmap](https://github.com/projectdiscovery/asnmap) | `PDCP_API_KEY` | sistema autonomo |
-| `domain_to_history` | Ereditato | [Whoxy](https://www.whoxy.com/) | `WHOXY_API_KEY` | storico delle registrazioni |
-| `domain_to_whois_history` | Ereditato | [WhoisXML](https://www.whoisxmlapi.com) | `WHOISXML_API_KEY` | storico WHOIS |
+| `domain_to_history` | Ereditato, fuori perimetro | [Whoxy](https://www.whoxy.com/) | `WHOXY_API_KEY` | storico delle registrazioni |
+| `domain_to_whois_history` | Ereditato, fuori perimetro | [WhoisXML](https://www.whoisxmlapi.com) | `WHOISXML_API_KEY` | storico WHOIS |
 
-`domain_to_history` e `domain_to_whois_history` possono restituire nomi e
-recapiti di intestatari: vanno usati su domini di organizzazioni.
+<Alert variant="warning">
+    <AlertTitle>Fuori perimetro</AlertTitle>
+    <AlertDescription>
+    `domain_to_history`, `domain_to_whois_history` e, più sotto,
+    `email_to_domains` possono restituire nomi e recapiti di intestatari di
+    domini: dati personali fuori dal perimetro di Osiris. Restano attivi e sono
+    marcati `[FUORI PERIMETRO]` nella descrizione e nel log di ogni esecuzione.
+    </AlertDescription>
+</Alert>
 
 ### Ip, ASN, CIDR
 
@@ -88,7 +95,7 @@ recapiti di intestatari: vanno usati su domini di organizzazioni.
 | Modulo | Origine | Fonte | Chiave | Risultato |
 | --- | --- | --- | --- | --- |
 | `email_to_domain` | Ereditato | calcolo | no | dominio dell'indirizzo |
-| `email_to_domains` | Ereditato | Whoxy | `WHOXY_API_KEY` | domini registrati con quell'indirizzo |
+| `email_to_domains` | Ereditato, fuori perimetro | Whoxy | `WHOXY_API_KEY` | domini registrati con quell'indirizzo |
 
 ### CryptoWallet
 
