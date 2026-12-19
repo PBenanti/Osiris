@@ -347,6 +347,38 @@ sono ancora interrogati direttamente. Il tipo `Individual` ereditato da
 Flowsint, con i suoi campi anagrafici, resta nello schema ma nessun modulo di
 Osiris lo produce.
 
+## Registri societari (Companies House, OpenCorporates)
+
+Due moduli interrogano i registri con chiave, e ciascuno ha un parametro
+`registry` che sceglie: Companies House, OpenCorporates, oppure entrambi
+(valore predefinito). Con «entrambi» viene interrogato ogni registro la cui
+chiave è nel Vault; un registro scelto espressamente ma senza chiave è
+segnalato nel log e saltato.
+
+| Registro | Chiave nel Vault | Copertura | Affidabilità |
+|---|---|---|---|
+| Companies House | `COMPANIES_HOUSE_API_KEY` | Regno Unito, registro ufficiale | A |
+| OpenCorporates | `OPENCORPORATES_API_KEY` | molte giurisdizioni, aggregatore | B |
+
+- `org_to_registry`: cerca per nome e crea le società trovate con numero di
+  registro, forma giuridica, stato, date di costituzione e cessazione, sede
+  legale. Il legame con il nodo di partenza è un'ipotesi da vagliare: stesso
+  nome non vuol dire stessa società.
+- `org_to_registry_officers`: dei titolari di carica legge nome, ruolo e
+  periodo. Lavora solo su un nodo che porta il numero di registro (quindi
+  prodotto dal modulo precedente); un numero britannico vale per entrambi i
+  registri. Gli amministratori che sono a loro volta società diventano nodi
+  `Organization`.
+
+Data di nascita, nazionalità, professione, paese di residenza e indirizzo di
+recapito, che i registri espongono, non vengono letti. La chiave non entra
+nell'indirizzo archiviato né nella copia della risposta.
+
+Limiti: di Companies House si leggono i primi 100 titolari di una società;
+OpenCorporates non distingue persone ed enti tra i titolari, e la distinzione
+è fatta sulla ragione sociale (può sbagliare); nessuno dei due servizi è stato
+interrogato dal vero, le prove usano risposte nella forma documentata.
+
 ## Assistente d'indagine (modello locale)
 
 «Assistente» nel riquadro del caso fa leggere le asserzioni a un modello

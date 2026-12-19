@@ -135,6 +135,10 @@ REL = {
     "HEADS_GOVERNMENT_OF": "a capo del governo di",
     "FOUNDED": "fondatore di",
     "HELD_OFFICE": "in carica come",
+    "DIRECTOR_OF": "amministratore di",
+    "SECRETARY_OF": "segretario di",
+    "MEMBER_OF": "socio di",
+    "OFFICER_OF": "titolare di carica in",
 }
 ACTION = {
     "open_case": "caso aperto",
