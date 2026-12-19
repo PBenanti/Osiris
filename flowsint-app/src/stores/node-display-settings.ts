@@ -9,6 +9,7 @@ export type ItemType =
   | 'phone'
   | 'username'
   | 'organization'
+  | 'tender'
   | 'individual'
   | 'socialaccount'
   | 'asn'
@@ -51,6 +52,7 @@ export const ITEM_TYPES: ItemType[] = [
   'phone',
   'username',
   'organization',
+  'tender',
   'individual',
   'socialaccount',
   'asn',
@@ -95,6 +97,7 @@ export const TYPE_TO_ICON: Record<string, keyof typeof LucideIcons> = {
   phone: 'Phone',
   username: 'UserPlus',
   organization: 'Building2',
+  tender: 'Gavel',
   individual: 'User',
   socialaccount: 'Share2',
   asn: 'Network',
@@ -139,6 +142,7 @@ const DEFAULT_COLORS: Record<ItemType, string> = {
   phone: '#4CB5AE', // teal doux
   username: '#8B83C1', // pervenche
   organization: '#BCA18A', // taupe clair
+  tender: '#C8963E', // oro
   individual: '#4C8EDA', // bleu moyen
   socialaccount: '#A76DAA', // mauve
   asn: '#D97474', // pêche rosée

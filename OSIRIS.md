@@ -129,6 +129,15 @@ licenza CC BY-NC 4.0. Il punteggio riportato sul nodo misura la somiglianza
 con l'entità cercata, non il rischio; l'assenza di risultati non prova
 l'assenza da ogni lista.
 
+`org_to_tenders` interroga [TED](https://ted.europa.eu/), il supplemento alla
+Gazzetta ufficiale dell'UE per gli appalti (API pubblica, senza chiave), e
+restituisce fino a 50 avvisi che nominano l'organizzazione tra gli offerenti,
+come nodi **Tender**, con la stazione appaltante collegata da `BUYER_IN`. La
+ricerca è per somiglianza del nome: il legame `TENDERED_IN` è un fatto solo
+se l'avviso riporta proprio quel nome (a meno di maiuscole e punteggiatura) o
+lo stesso numero di registro; altrimenti è un'ipotesi. Comparire tra gli
+offerenti non significa avere vinto.
+
 Uso tipico: nodo Organization con il nome, `org_to_lei`, scelta dell'entità
 giusta tra i candidati, poi `org_to_parents` e `org_to_children` su quella.
 

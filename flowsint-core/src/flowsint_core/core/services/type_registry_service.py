@@ -281,6 +281,7 @@ class TypeRegistryService(BaseService):
                 "fields": [],
                 "children": [
                     ("Organization", "name", None),
+                    ("Tender", "publication_number", "tender"),
                 ],
             },
             {

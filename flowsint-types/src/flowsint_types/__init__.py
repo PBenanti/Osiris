@@ -44,6 +44,7 @@ from .session import Session
 from .social_account import SocialAccount
 from .ssl_certificate import SSLCertificate
 from .technology import Technology
+from .tender import Tender
 from .username import Username
 from .wallet import CryptoNFT, CryptoWallet, CryptoWalletTransaction
 from .weapon import Weapon
@@ -79,6 +80,7 @@ __all__ = [
     "Malware",
     "Message",
     "Organization",
+    "Tender",
     "Phone",
     "Phrase",
     "Port",
@@ -119,6 +121,7 @@ TYPE_TO_MODEL: Dict[str, Type[BaseModel]] = {
     "phone": Phone,
     "username": Username,
     "organization": Organization,
+    "tender": Tender,
     "individual": Individual,
     "socialaccount": SocialAccount,
     "asn": ASN,
