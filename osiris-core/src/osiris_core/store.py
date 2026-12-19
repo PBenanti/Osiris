@@ -1,0 +1,333 @@
+"""Operazioni sul nucleo: aprire un caso, archiviare una fonte, asserire, leggere."""
+
+from __future__ import annotations
+
+import hashlib
+from collections import defaultdict
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session, sessionmaker
+
+from .models import (
+    Assertion,
+    AuditEntry,
+    Base,
+    Case,
+    CaseStatus,
+    Kind,
+    Reliability,
+    Source,
+    utcnow,
+)
+
+GENESIS = "0" * 64
+
+
+class OsirisError(Exception):
+    pass
+
+
+class CaseNotCollectable(OsirisError):
+    """Il caso è chiuso, scaduto o cancellato: non si raccoglie più."""
+
+
+class UnsourcedAssertion(OsirisError):
+    """Un fatto senza fonte, o un'inferenza senza premesse, non entra nel grafo."""
+
+
+class Store:
+    def __init__(self, database_url: str, archive_dir: str | Path):
+        self.engine = create_engine(database_url)
+        Base.metadata.create_all(self.engine)
+        self._session = sessionmaker(self.engine, expire_on_commit=False)
+        self.archive_dir = Path(archive_dir)
+        self.archive_dir.mkdir(parents=True, exist_ok=True)
+
+    # ---- registro -------------------------------------------------------
+
+    def _log(
+        self, s: Session, module: str, action: str, target: str, case_id: str | None
+    ) -> None:
+        last = s.scalars(
+            select(AuditEntry).order_by(AuditEntry.seq.desc()).limit(1)
+        ).first()
+        prev = last.hash if last else GENESIS
+        at = utcnow()
+        digest = _entry_hash(prev, at, case_id, module, action, target)
+        s.add(
+            AuditEntry(
+                at=at,
+                case_id=case_id,
+                module=module,
+                action=action,
+                target=target,
+                prev_hash=prev,
+                hash=digest,
+            )
+        )
+
+    def log_query(self, case_id: str, module: str, target: str) -> None:
+        """Da chiamare prima di ogni interrogazione esterna di un modulo."""
+        with self._session.begin() as s:
+            self._collectable(s, case_id)
+            self._log(s, module, "query", target, case_id)
+
+    def audit(self, case_id: str | None = None) -> list[AuditEntry]:
+        with self._session() as s:
+            q = select(AuditEntry).order_by(AuditEntry.seq)
+            if case_id:
+                q = q.where(AuditEntry.case_id == case_id)
+            return list(s.scalars(q))
+
+    def verify_audit(self) -> bool:
+        """Vero se nessuna voce del registro è stata alterata o rimossa."""
+        prev = GENESIS
+        for e in self.audit():
+            expected = _entry_hash(prev, e.at, e.case_id, e.module, e.action, e.target)
+            if e.prev_hash != prev or e.hash != expected:
+                return False
+            prev = e.hash
+        return True
+
+    # ---- casi -----------------------------------------------------------
+
+    def open_case(
+        self, title: str, purpose: str, retain_until: date, scope: str = ""
+    ) -> Case:
+        if len(purpose.strip()) < 20:
+            raise OsirisError(
+                "La finalità del caso va dichiarata per esteso (almeno 20 caratteri)."
+            )
+        if retain_until <= date.today():
+            raise OsirisError("La data di conservazione deve essere futura.")
+        with self._session.begin() as s:
+            case = Case(
+                title=title, purpose=purpose, scope=scope, retain_until=retain_until
+            )
+            s.add(case)
+            s.flush()
+            self._log(s, "core", "open_case", title, case.id)
+            return case
+
+    def close_case(self, case_id: str) -> None:
+        with self._session.begin() as s:
+            case = s.get_one(Case, case_id)
+            case.status = CaseStatus.CLOSED
+            self._log(s, "core", "close_case", case.title, case_id)
+
+    def purge_case(self, case_id: str) -> int:
+        """Cancella asserzioni, fonti e copie archiviate. Resta il registro."""
+        with self._session.begin() as s:
+            case = s.get_one(Case, case_id)
+            hashes = {src.sha256 for src in case.sources if src.sha256}
+            n = len(case.assertions)
+            for a in list(case.assertions):
+                s.delete(a)
+            for src in list(case.sources):
+                s.delete(src)
+            s.flush()
+            still_used = set(
+                s.scalars(select(Source.sha256).where(Source.sha256.in_(hashes)))
+            )
+            for h in hashes - still_used:
+                self._blob_path(h).unlink(missing_ok=True)
+            case.status = CaseStatus.PURGED
+            self._log(s, "core", "purge_case", f"{n} assertions", case_id)
+            return n
+
+    def purge_expired(self, today: date | None = None) -> list[str]:
+        today = today or date.today()
+        with self._session() as s:
+            ids = list(
+                s.scalars(
+                    select(Case.id).where(
+                        Case.retain_until < today, Case.status != CaseStatus.PURGED
+                    )
+                )
+            )
+        for cid in ids:
+            self.purge_case(cid)
+        return ids
+
+    def _collectable(self, s: Session, case_id: str) -> Case:
+        case = s.get(Case, case_id)
+        if case is None:
+            raise CaseNotCollectable(f"Caso inesistente: {case_id}")
+        if case.status != CaseStatus.OPEN:
+            raise CaseNotCollectable(f"Il caso «{case.title}» è {case.status.value}.")
+        if case.retain_until < date.today():
+            raise CaseNotCollectable(
+                f"Il caso «{case.title}» ha superato la data di conservazione."
+            )
+        return case
+
+    # ---- fonti ----------------------------------------------------------
+
+    def _blob_path(self, sha256: str) -> Path:
+        return self.archive_dir / sha256[:2] / sha256
+
+    def add_source(
+        self,
+        case_id: str,
+        url: str,
+        content: bytes | None = None,
+        *,
+        publisher: str = "",
+        license: str = "",
+        reliability: Reliability = Reliability.F,
+        media_type: str = "",
+        retrieved_at: datetime | None = None,
+    ) -> Source:
+        with self._session.begin() as s:
+            self._collectable(s, case_id)
+            digest = None
+            if content is not None:
+                digest = hashlib.sha256(content).hexdigest()
+                path = self._blob_path(digest)
+                if not path.exists():
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(content)
+            src = Source(
+                case_id=case_id,
+                url=url,
+                publisher=publisher,
+                license=license,
+                reliability=reliability,
+                media_type=media_type,
+                sha256=digest,
+                retrieved_at=retrieved_at or utcnow(),
+            )
+            s.add(src)
+            s.flush()
+            self._log(s, "core", "add_source", url, case_id)
+            return src
+
+    def read_archived(self, source: Source) -> bytes:
+        """Restituisce la copia archiviata, dopo averne verificato l'integrità."""
+        if not source.sha256:
+            raise OsirisError("Questa fonte non ha una copia archiviata.")
+        data = self._blob_path(source.sha256).read_bytes()
+        if hashlib.sha256(data).hexdigest() != source.sha256:
+            raise OsirisError("La copia archiviata non corrisponde più al suo hash.")
+        return data
+
+    # ---- asserzioni -----------------------------------------------------
+
+    def assert_(
+        self,
+        case_id: str,
+        entity_id: str,
+        schema: str,
+        prop: str,
+        value: str,
+        *,
+        source_id: str | None = None,
+        kind: Kind = Kind.FACT,
+        derived_from: list[str] | None = None,
+        confidence: float = 1.0,
+        valid_from: date | None = None,
+        valid_to: date | None = None,
+        note: str = "",
+    ) -> Assertion:
+        derived_from = derived_from or []
+        if not 0.0 <= confidence <= 1.0:
+            raise OsirisError("La confidenza va da 0 a 1.")
+        if kind is Kind.FACT and not source_id:
+            raise UnsourcedAssertion("Un fatto richiede una fonte.")
+        if kind is Kind.INFERENCE and not derived_from:
+            raise UnsourcedAssertion(
+                "Un'inferenza richiede le asserzioni da cui è dedotta."
+            )
+        with self._session.begin() as s:
+            self._collectable(s, case_id)
+            if source_id:
+                src = s.get(Source, source_id)
+                if src is None or src.case_id != case_id:
+                    raise UnsourcedAssertion("La fonte non appartiene a questo caso.")
+            if derived_from:
+                found = set(
+                    s.scalars(
+                        select(Assertion.id).where(
+                            Assertion.id.in_(derived_from),
+                            Assertion.case_id == case_id,
+                        )
+                    )
+                )
+                missing = set(derived_from) - found
+                if missing:
+                    raise UnsourcedAssertion(
+                        f"Premesse non trovate nel caso: {sorted(missing)}"
+                    )
+            a = Assertion(
+                case_id=case_id,
+                entity_id=entity_id,
+                schema=schema,
+                prop=prop,
+                value=value,
+                kind=kind,
+                source_id=source_id,
+                derived_from=derived_from,
+                confidence=confidence,
+                valid_from=valid_from,
+                valid_to=valid_to,
+                note=note,
+            )
+            s.add(a)
+            s.flush()
+            return a
+
+    def history(self, case_id: str, entity_id: str) -> list[Assertion]:
+        """Tutte le asserzioni su un'entità, in ordine di validità e raccolta."""
+        with self._session() as s:
+            rows = s.scalars(
+                select(Assertion).where(
+                    Assertion.case_id == case_id, Assertion.entity_id == entity_id
+                )
+            )
+            return sorted(
+                rows, key=lambda a: (a.valid_from or date.min, a.collected_at)
+            )
+
+    def view(
+        self, case_id: str, entity_id: str, on: date | None = None
+    ) -> dict[str, list[Assertion]]:
+        """Stato di un'entità a una data: per proprietà, le asserzioni valide.
+
+        Fonti discordanti restano affiancate; la più attendibile viene per prima.
+        """
+        on = on or date.today()
+        out: dict[str, list[Assertion]] = defaultdict(list)
+        for a in self.history(case_id, entity_id):
+            if a.valid_from and a.valid_from > on:
+                continue
+            if a.valid_to and a.valid_to < on:
+                continue
+            out[a.prop].append(a)
+        for prop in out:
+            out[prop].sort(key=lambda a: (a.kind is not Kind.FACT, -a.confidence))
+        return dict(out)
+
+    def conflicts(self, case_id: str, entity_id: str, on: date | None = None):
+        """Proprietà per cui, alla data, i fatti dichiarano valori diversi."""
+        return {
+            prop: rows
+            for prop, rows in self.view(case_id, entity_id, on).items()
+            if len({r.value for r in rows if r.kind is Kind.FACT}) > 1
+        }
+
+
+def _entry_hash(
+    prev: str,
+    at: datetime,
+    case_id: str | None,
+    module: str,
+    action: str,
+    target: str,
+) -> str:
+    if at.tzinfo is not None:
+        at = at.astimezone(timezone.utc).replace(tzinfo=None)
+    stamp = at.isoformat(timespec="microseconds")
+    payload = "\x1f".join([prev, stamp, case_id or "", module, action, target])
+    return hashlib.sha256(payload.encode()).hexdigest()

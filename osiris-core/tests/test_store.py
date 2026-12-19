@@ -1,0 +1,162 @@
+from datetime import date, timedelta
+
+import pytest
+from sqlalchemy import text
+
+from osiris_core import (
+    CaseNotCollectable,
+    CaseStatus,
+    Kind,
+    OsirisError,
+    Reliability,
+    Store,
+    UnsourcedAssertion,
+)
+
+FUTURE = date.today() + timedelta(days=90)
+PURPOSE = "Verificare la catena di controllo della società Alfa S.p.A."
+
+
+@pytest.fixture
+def store(tmp_path):
+    return Store(f"sqlite:///{tmp_path / 'osiris.db'}", tmp_path / "archive")
+
+
+@pytest.fixture
+def case(store):
+    return store.open_case("Alfa", PURPOSE, FUTURE)
+
+
+def test_case_needs_a_declared_purpose(store):
+    with pytest.raises(OsirisError):
+        store.open_case("Alfa", "curiosità", FUTURE)
+    with pytest.raises(OsirisError):
+        store.open_case("Alfa", PURPOSE, date.today())
+
+
+def test_fact_requires_source_and_inference_requires_premises(store, case):
+    with pytest.raises(UnsourcedAssertion):
+        store.assert_(case.id, "alfa", "Company", "name", "Alfa S.p.A.")
+    with pytest.raises(UnsourcedAssertion):
+        store.assert_(case.id, "alfa", "Company", "owner", "Beta", kind=Kind.INFERENCE)
+    src = store.add_source(case.id, "https://example.org/visura", b"visura")
+    fact = store.assert_(
+        case.id, "alfa", "Company", "name", "Alfa S.p.A.", source_id=src.id
+    )
+    inf = store.assert_(
+        case.id,
+        "alfa",
+        "Company",
+        "owner",
+        "Beta",
+        kind=Kind.INFERENCE,
+        derived_from=[fact.id],
+        confidence=0.6,
+    )
+    assert inf.derived_from == [fact.id]
+    with pytest.raises(UnsourcedAssertion):
+        store.assert_(
+            case.id, "a", "Company", "x", "y", kind=Kind.INFERENCE, derived_from=["no"]
+        )
+
+
+def test_source_from_another_case_is_refused(store, case):
+    other = store.open_case("Gamma", PURPOSE, FUTURE)
+    src = store.add_source(other.id, "https://example.org/x", b"x")
+    with pytest.raises(UnsourcedAssertion):
+        store.assert_(case.id, "alfa", "Company", "name", "Alfa", source_id=src.id)
+
+
+def test_archive_is_content_addressed_and_verified(store, case):
+    a = store.add_source(case.id, "https://example.org/1", b"same bytes")
+    b = store.add_source(case.id, "https://example.org/2", b"same bytes")
+    assert a.sha256 == b.sha256
+    assert store.read_archived(a) == b"same bytes"
+    store._blob_path(a.sha256).write_bytes(b"tampered")
+    with pytest.raises(OsirisError):
+        store.read_archived(a)
+
+
+def test_history_is_kept_and_view_is_dated(store, case):
+    src = store.add_source(
+        case.id, "https://example.org/reg", b"r", reliability=Reliability.A
+    )
+    store.assert_(
+        case.id,
+        "alfa",
+        "Company",
+        "director",
+        "Rossi",
+        source_id=src.id,
+        valid_from=date(2020, 1, 1),
+        valid_to=date(2023, 6, 30),
+    )
+    store.assert_(
+        case.id,
+        "alfa",
+        "Company",
+        "director",
+        "Bianchi",
+        source_id=src.id,
+        valid_from=date(2023, 7, 1),
+    )
+    assert len(store.history(case.id, "alfa")) == 2
+    assert [
+        a.value for a in store.view(case.id, "alfa", date(2022, 1, 1))["director"]
+    ] == ["Rossi"]
+    assert [
+        a.value for a in store.view(case.id, "alfa", date(2024, 1, 1))["director"]
+    ] == ["Bianchi"]
+    assert store.conflicts(case.id, "alfa", date(2024, 1, 1)) == {}
+
+
+def test_discordant_sources_stay_side_by_side(store, case):
+    s1 = store.add_source(case.id, "https://example.org/a", b"a")
+    s2 = store.add_source(case.id, "https://example.org/b", b"b")
+    store.assert_(
+        case.id, "alfa", "Company", "seat", "Roma", source_id=s1.id, confidence=0.9
+    )
+    store.assert_(
+        case.id, "alfa", "Company", "seat", "Milano", source_id=s2.id, confidence=0.5
+    )
+    rows = store.conflicts(case.id, "alfa")["seat"]
+    assert [r.value for r in rows] == ["Roma", "Milano"]
+
+
+def test_closed_case_refuses_collection(store, case):
+    store.close_case(case.id)
+    with pytest.raises(CaseNotCollectable):
+        store.add_source(case.id, "https://example.org/x", b"x")
+    with pytest.raises(CaseNotCollectable):
+        store.log_query(case.id, "opencorporates", "Alfa")
+
+
+def test_purge_removes_data_and_blobs_but_keeps_audit(store, case):
+    other = store.open_case("Gamma", PURPOSE, FUTURE)
+    src = store.add_source(case.id, "https://example.org/x", b"only here")
+    shared = store.add_source(case.id, "https://example.org/y", b"shared")
+    store.add_source(other.id, "https://example.org/y", b"shared")
+    store.assert_(case.id, "alfa", "Company", "name", "Alfa", source_id=src.id)
+    assert store.purge_case(case.id) == 1
+    assert store.history(case.id, "alfa") == []
+    assert not store._blob_path(src.sha256).exists()
+    assert store._blob_path(shared.sha256).exists()
+    actions = [e.action for e in store.audit(case.id)]
+    assert actions[0] == "open_case" and actions[-1] == "purge_case"
+
+
+def test_expired_cases_are_purged(store, case):
+    src = store.add_source(case.id, "https://example.org/x", b"x")
+    store.assert_(case.id, "alfa", "Company", "name", "Alfa", source_id=src.id)
+    assert store.purge_expired(today=FUTURE + timedelta(days=1)) == [case.id]
+    with store._session() as s:
+        assert s.get(type(case), case.id).status is CaseStatus.PURGED
+
+
+def test_audit_chain_detects_tampering(store, case):
+    store.log_query(case.id, "opencorporates", "Alfa S.p.A.")
+    store.log_query(case.id, "gleif", "Alfa S.p.A.")
+    assert store.verify_audit()
+    with store.engine.begin() as c:
+        c.execute(text("UPDATE osiris_audit SET target='altro' WHERE seq=2"))
+    assert not store.verify_audit()
