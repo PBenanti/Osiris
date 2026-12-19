@@ -29,7 +29,9 @@ from osiris_core import Kind, Reliability, Store
 from .provenance import entity_id
 
 MAX_BYTES = 25 * 1024 * 1024
-SUPPORTED = (".pdf", ".docx", ".txt", ".md", ".html", ".htm")
+IMAGES = (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp")
+OFFICE = (".docx", ".xlsx", ".pptx")
+SUPPORTED = (".pdf", ".docx", ".txt", ".md", ".html", ".htm", ".xlsx", ".pptx") + IMAGES
 
 
 class UnsupportedDocument(ValueError):
@@ -77,6 +79,8 @@ def extract_text(filename: str, content: bytes) -> list[str]:
         )
     if len(content) > MAX_BYTES:
         raise UnsupportedDocument("Il documento supera i 25 MB.")
+    if name.endswith(IMAGES) or name.endswith((".xlsx", ".pptx")):
+        return []  # nessun testo da leggere: contano copia e metadati
     if name.endswith(".pdf"):
         from pypdf import PdfReader
 
@@ -102,6 +106,124 @@ def extract_text(filename: str, content: bytes) -> list[str]:
         parser.feed(text)
         return [" ".join(parser.parts)]
     return [text]
+
+
+# ---- metadati --------------------------------------------------------------
+
+
+def _pdf_day(value: Any) -> Optional[str]:
+    """`D:20240312101500+01'00'` → `2024-03-12`."""
+    match = re.match(r"(?:D:)?(\d{4})(\d{2})(\d{2})", str(value or ""))
+    if not match:
+        return None
+    try:
+        return date(*map(int, match.groups())).isoformat()
+    except ValueError:
+        return None
+
+
+def _xml_value(xml: str, tag: str) -> Optional[str]:
+    match = re.search(rf"<(?:\w+:)?{tag}[^>]*>([^<]+)</(?:\w+:)?{tag}>", xml)
+    return match.group(1).strip() if match else None
+
+
+def _ratio(value: Any) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return 0.0
+
+
+def _gps(gps: dict) -> Optional[str]:
+    try:
+        lat = sum(_ratio(v) / 60**i for i, v in enumerate(gps[2]))
+        lon = sum(_ratio(v) / 60**i for i, v in enumerate(gps[4]))
+    except (KeyError, TypeError):
+        return None
+    if gps.get(1) == "S":
+        lat = -lat
+    if gps.get(3) == "W":
+        lon = -lon
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180) or (lat == 0 and lon == 0):
+        return None
+    return f"{lat:.5f}, {lon:.5f}"
+
+
+def extract_metadata(filename: str, content: bytes) -> dict[str, str]:
+    """Ciò che il file dice di sé: autore, programma e date interne per PDF e
+    documenti Office; data di scatto, apparecchio e coordinate per le immagini.
+    Sono dichiarazioni del file, facili da alterare: indizi, non prove."""
+    name = filename.lower()
+    found: dict[str, Optional[str]] = {}
+    try:
+        if name.endswith(".pdf"):
+            from pypdf import PdfReader
+
+            info = PdfReader(io.BytesIO(content)).metadata or {}
+            found = {
+                "meta_title": info.get("/Title"),
+                "meta_author": info.get("/Author"),
+                "meta_software": info.get("/Creator"),
+                "meta_producer": info.get("/Producer"),
+                "meta_created": _pdf_day(info.get("/CreationDate")),
+                "meta_modified": _pdf_day(info.get("/ModDate")),
+            }
+        elif name.endswith(OFFICE):
+            with zipfile.ZipFile(io.BytesIO(content)) as archive:
+                names = archive.namelist()
+                core = (
+                    archive.read("docProps/core.xml").decode("utf-8", "replace")
+                    if "docProps/core.xml" in names
+                    else ""
+                )
+                app = (
+                    archive.read("docProps/app.xml").decode("utf-8", "replace")
+                    if "docProps/app.xml" in names
+                    else ""
+                )
+            found = {
+                "meta_title": _xml_value(core, "title"),
+                "meta_author": _xml_value(core, "creator"),
+                "meta_last_modified_by": _xml_value(core, "lastModifiedBy"),
+                "meta_created": (_xml_value(core, "created") or "")[:10] or None,
+                "meta_modified": (_xml_value(core, "modified") or "")[:10] or None,
+                "meta_software": _xml_value(app, "Application"),
+                "meta_company": _xml_value(app, "Company"),
+            }
+        elif name.endswith(IMAGES):
+            from PIL import Image
+
+            with Image.open(io.BytesIO(content)) as image:
+                exif = image.getexif()
+                detail = exif.get_ifd(0x8769)  # Exif
+                gps = exif.get_ifd(0x8825)  # GPS
+                taken = detail.get(0x9003) or exif.get(0x0132)  # DateTimeOriginal
+                camera = " ".join(
+                    str(v).strip() for v in (exif.get(0x010F), exif.get(0x0110)) if v
+                )
+                found = {
+                    "exif_taken_on": str(taken)[:10].replace(":", "-")
+                    if taken
+                    else None,
+                    "exif_camera": camera or None,
+                    "exif_software": exif.get(0x0131),
+                    "exif_gps": _gps(dict(gps)) if gps else None,
+                    "image_size": f"{image.width}x{image.height}",
+                }
+    except Exception:
+        return {}
+    clean = {}
+    for key, value in found.items():
+        text = str(value).strip() if value is not None else ""
+        if text:
+            clean[key] = text[:300]
+    for key in ("meta_created", "meta_modified", "exif_taken_on"):
+        if key in clean:
+            try:
+                date.fromisoformat(clean[key])
+            except ValueError:
+                del clean[key]
+    return clean
 
 
 # ---- riconoscimento --------------------------------------------------------
@@ -254,6 +376,7 @@ class Ingested:
     pages: int
     characters: int
     counts: dict[str, int] = field(default_factory=dict)
+    metadata: dict[str, str] = field(default_factory=dict)
 
 
 def _node(mention: Mention) -> Optional[Any]:
@@ -284,6 +407,7 @@ def ingest(
     """
     pages = extract_text(filename, content)
     mentions = extract_mentions(pages)
+    meta = extract_metadata(filename, content)
     store.log_query(case_id, "document", filename)
     source = store.add_source(
         case_id,
@@ -294,7 +418,7 @@ def ingest(
         media_type=media_type,
     )
     document = File(
-        filename=filename, file_size=len(content), hash_sha256=source.sha256
+        filename=filename, file_size=len(content), hash_sha256=source.sha256, **meta
     )
     doc_id = entity_id(document)
     if graph is not None:
@@ -316,6 +440,16 @@ def ingest(
     store.assert_(
         case_id, doc_id, "File", "hash_sha256", source.sha256, source_id=source.id
     )
+    for key, value in meta.items():
+        store.assert_(
+            case_id,
+            doc_id,
+            "File",
+            key,
+            value,
+            source_id=source.id,
+            note="dichiarato dal file stesso",
+        )
     counts: dict[str, int] = {}
     for mention in mentions:
         counts[mention.kind] = counts.get(mention.kind, 0) + 1
@@ -342,6 +476,7 @@ def ingest(
         pages=len(pages),
         characters=sum(len(p) for p in pages),
         counts={k: v for k, v in counts.items() if v},
+        metadata=meta,
     )
 
 

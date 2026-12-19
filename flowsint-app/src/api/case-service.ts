@@ -53,6 +53,7 @@ export type IngestResult = {
   pages: number
   characters: number
   counts: Record<string, number>
+  metadata: Record<string, string>
   in_graph: boolean
 }
 
@@ -79,6 +80,18 @@ export type CaseSource = {
 export type SearchResult = {
   assertions: Assertion[]
   passages: { source_id: string; source: string; page: number; snippet: string }[]
+}
+
+export type Watch = {
+  id: string
+  sketch_id: string
+  module: string
+  target: string
+  created_at: string
+  last_run_at: string | null
+  changed_at: string | null
+  last_changes: { entity: string; prop: string; value: string }[]
+  last_error: string
 }
 
 export type CaseCreate = {
@@ -159,6 +172,26 @@ export const caseService = {
     return fetchWithAuth(`/api/cases/${caseId}/search?q=${encodeURIComponent(text)}`, {
       method: 'GET'
     })
+  },
+  watches: async (caseId: string): Promise<Watch[]> => {
+    return fetchWithAuth(`/api/cases/${caseId}/watches`, { method: 'GET' })
+  },
+  addWatch: async (
+    caseId: string,
+    sketchId: string,
+    module: string,
+    target: string
+  ): Promise<Watch> => {
+    return fetchWithAuth(`/api/cases/${caseId}/watches`, {
+      method: 'POST',
+      body: JSON.stringify({ sketch_id: sketchId, module, target })
+    })
+  },
+  removeWatch: async (caseId: string, watchId: string): Promise<null> => {
+    return fetchWithAuth(`/api/cases/${caseId}/watches/${watchId}`, { method: 'DELETE' })
+  },
+  runWatch: async (caseId: string, watchId: string): Promise<{ id: string }> => {
+    return fetchWithAuth(`/api/cases/${caseId}/watches/${watchId}/run`, { method: 'POST' })
   },
   audit: async (caseId: string): Promise<AuditEntry[]> => {
     return fetchWithAuth(`/api/cases/${caseId}/audit`, { method: 'GET' })

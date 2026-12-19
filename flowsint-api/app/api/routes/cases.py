@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from flowsint_core.core.celery import celery
 from flowsint_core.core.documents import UnsupportedDocument, ingest, search_archive
 from flowsint_core.core.graph import create_graph_service
 from flowsint_core.core.models import Profile, Sketch
@@ -265,6 +266,7 @@ class IngestRead(BaseModel):
     pages: int
     characters: int
     counts: dict[str, int]
+    metadata: dict[str, str] = {}
     in_graph: bool
 
 
@@ -310,6 +312,7 @@ async def upload_document(
         pages=result.pages,
         characters=result.characters,
         counts=result.counts,
+        metadata=result.metadata,
         in_graph=graph is not None,
     )
 
@@ -436,3 +439,88 @@ def search_case(
             for h in search_archive(store, case_id, q)
         ],
     )
+
+
+class WatchBody(BaseModel):
+    sketch_id: UUID
+    module: str = Field(min_length=1, max_length=100)
+    target: str = Field(min_length=1)
+
+
+class WatchRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    sketch_id: str
+    module: str
+    target: str
+    created_at: datetime
+    last_run_at: Optional[datetime]
+    changed_at: Optional[datetime]
+    last_changes: List[dict]
+    last_error: str
+
+
+@router.get("/{case_id}/watches", response_model=List[WatchRead])
+def get_watches(
+    case_id: str,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    _owned_case(db, store, current_user, case_id, "read")
+    return store.watches(case_id)
+
+
+@router.post("/{case_id}/watches", response_model=WatchRead)
+def add_watch(
+    case_id: str,
+    body: WatchBody,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    """Mette un'entità sotto osservazione: il modulo la ricontrolla ogni giorno."""
+    case = _owned_case(db, store, current_user, case_id, "update")
+    sketch = db.get(Sketch, body.sketch_id)
+    if sketch is None or str(sketch.investigation_id) != case.investigation_id:
+        raise HTTPException(status_code=404, detail="Sketch not found")
+    try:
+        return store.add_watch(
+            case_id, str(body.sketch_id), body.module, body.target, str(current_user.id)
+        )
+    except CaseNotCollectable as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except OsirisError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+@router.delete("/{case_id}/watches/{watch_id}", status_code=204)
+def remove_watch(
+    case_id: str,
+    watch_id: str,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    _owned_case(db, store, current_user, case_id, "update")
+    try:
+        store.remove_watch(case_id, watch_id)
+    except OsirisError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.post("/{case_id}/watches/{watch_id}/run", status_code=202)
+def run_watch_now(
+    case_id: str,
+    watch_id: str,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    """Ricontrolla subito, senza attendere il giro giornaliero."""
+    _owned_case(db, store, current_user, case_id, "update")
+    if watch_id not in {w.id for w in store.watches(case_id)}:
+        raise HTTPException(status_code=404, detail="Osservazione non trovata.")
+    task = celery.send_task("osiris_run_watch", args=[watch_id])
+    return {"id": task.id}

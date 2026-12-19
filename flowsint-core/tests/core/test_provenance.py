@@ -333,3 +333,65 @@ def test_other_outcomes_leave_the_graph_alone(world):
     # a graph failure is logged, the review stands
     assert provenance.reflect_review(session, investigation_id, rejected, broken) == 0
     assert store.hypotheses(case.id)[2].review == "rejected"
+
+
+def test_a_watch_reruns_its_module_through_the_case(world):
+    from flowsint_core.core import monitor
+
+    store, session, investigation_id, sketch_id = world
+    case = store.open_case(
+        "Alfa",
+        PURPOSE,
+        date.today() + timedelta(days=30),
+        investigation_id=investigation_id,
+    )
+    src = store.add_source(case.id, "https://example.org/rdap", b"r")
+    watch = store.add_watch(case.id, sketch_id, "domain_to_registration", "alfa.it")
+    values = iter(["Vecchio S.r.l.", "Vecchio S.r.l.", "Nuovo S.r.l."])
+
+    def runner(w):
+        assert (w.module, w.target) == ("domain_to_registration", "alfa.it")
+        store.assert_(
+            case.id,
+            "domain:alfa.it",
+            "Domain",
+            "registrar",
+            next(values),
+            source_id=src.id,
+        )
+
+    first = monitor.run_watch(session, watch.id, runner)
+    second = monitor.run_watch(session, watch.id, runner)
+    third = monitor.run_all_watches(session, runner)[0]
+
+    assert (first["changes"], second["changes"], third["changes"]) == (0, 0, 1)
+    assert store.watches(case.id)[0].last_changes == [
+        {"entity": "domain:alfa.it", "prop": "registrar", "value": "Nuovo S.r.l."}
+    ]
+    queries = [e for e in store.audit(case.id) if e.action == "query"]
+    assert [q.module for q in queries] == ["monitor:domain_to_registration"] * 3
+
+
+def test_a_watch_survives_errors_and_stops_with_the_case(world):
+    from flowsint_core.core import monitor
+
+    store, session, investigation_id, sketch_id = world
+    case = store.open_case(
+        "Alfa",
+        PURPOSE,
+        date.today() + timedelta(days=30),
+        investigation_id=investigation_id,
+    )
+    watch = store.add_watch(case.id, sketch_id, "domain_to_registration", "alfa.it")
+
+    def broken(w):
+        raise RuntimeError("timeout")
+
+    failed = monitor.run_watch(session, watch.id, broken)
+    assert failed["error"] == "timeout"
+    assert store.watches(case.id)[0].last_error == "timeout"
+
+    store.close_case(case.id)
+    skipped = monitor.run_watch(session, watch.id, broken)
+    assert "skipped" in skipped
+    assert monitor.run_watch(session, "missing")["skipped"]

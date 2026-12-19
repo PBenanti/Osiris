@@ -363,3 +363,43 @@ def test_search_looks_in_assertions_and_in_archived_text(client, db_session):
     assert "punto 7" in only_text["passages"][0]["snippet"]
     empty = client.get(url, params={"q": "x"}, headers=headers).json()
     assert empty == {"assertions": [], "passages": []}
+
+
+def test_watches_are_added_listed_run_and_removed(client, db_session, monkeypatch):
+    from unittest.mock import MagicMock
+
+    from flowsint_core.core.celery import celery
+
+    sent = MagicMock(return_value=MagicMock(id="task-1"))
+    monkeypatch.setattr(celery, "send_task", sent)
+    headers, case, sketch_id = _with_sketch(client, db_session)
+    base = f"/api/cases/{case['id']}/watches"
+    body = {
+        "sketch_id": sketch_id,
+        "module": "domain_to_registration",
+        "target": "alfa.it",
+    }
+    stranger, _ = _seed(db_session)
+
+    added = client.post(base, json=body, headers=headers)
+    assert added.status_code == 200, added.text
+    watch = added.json()
+    assert watch["target"] == "alfa.it" and watch["last_run_at"] is None
+    assert client.post(base, json=body, headers=headers).status_code == 422
+    assert (
+        client.post(
+            base, json={**body, "sketch_id": str(uuid.uuid4())}, headers=headers
+        ).status_code
+        == 404
+    )
+    assert client.get(base, headers=stranger).status_code == 403
+    assert [w["id"] for w in client.get(base, headers=headers).json()] == [watch["id"]]
+
+    ran = client.post(f"{base}/{watch['id']}/run", headers=headers)
+    assert ran.status_code == 202 and ran.json() == {"id": "task-1"}
+    sent.assert_called_once_with("osiris_run_watch", args=[watch["id"]])
+    assert client.post(f"{base}/missing/run", headers=headers).status_code == 404
+
+    assert client.delete(f"{base}/{watch['id']}", headers=headers).status_code == 204
+    assert client.get(base, headers=headers).json() == []
+    assert client.delete(f"{base}/{watch['id']}", headers=headers).status_code == 404

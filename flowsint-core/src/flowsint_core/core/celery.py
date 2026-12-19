@@ -29,7 +29,11 @@ celery.conf.update(
         "osiris-purge-expired": {
             "task": "osiris_purge_expired",
             "schedule": 24 * 60 * 60,
-        }
+        },
+        "osiris-run-watches": {
+            "task": "osiris_run_watches",
+            "schedule": 24 * 60 * 60,
+        },
     },
     worker_prefetch_multiplier=4,  # Allow each worker to prefetch up to 4 tasks
 )

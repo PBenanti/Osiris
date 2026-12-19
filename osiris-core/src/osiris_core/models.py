@@ -131,6 +131,30 @@ class Assertion(Base):
     source: Mapped[Source | None] = relationship()
 
 
+class Watch(Base):
+    """Un'entità da ricontrollare periodicamente con un dato modulo."""
+
+    __tablename__ = "osiris_watch"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    case_id: Mapped[str] = mapped_column(ForeignKey("osiris_case.id"), index=True)
+    sketch_id: Mapped[str] = mapped_column(String(36))
+    owner_id: Mapped[str] = mapped_column(String(36), default="")
+    module: Mapped[str] = mapped_column(String(100))
+    target: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    last_run_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    changed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_changes: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    last_error: Mapped[str] = mapped_column(Text, default="")
+
+
 class AuditEntry(Base):
     """Registro a catena: ogni voce contiene l'hash della precedente."""
 

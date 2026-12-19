@@ -1,6 +1,15 @@
 """Osiris core: casi, asserzioni con fonte, archivio delle copie, registro."""
 
-from .models import Assertion, AuditEntry, Case, CaseStatus, Kind, Reliability, Source
+from .models import (
+    Assertion,
+    AuditEntry,
+    Case,
+    CaseStatus,
+    Kind,
+    Reliability,
+    Source,
+    Watch,
+)
 from .store import CaseNotCollectable, OsirisError, Store, UnsourcedAssertion
 
 __all__ = [
@@ -15,4 +24,5 @@ __all__ = [
     "Source",
     "Store",
     "UnsourcedAssertion",
+    "Watch",
 ]

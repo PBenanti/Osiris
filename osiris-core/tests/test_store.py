@@ -277,3 +277,78 @@ def test_a_source_is_rated_and_assertions_are_searched(store, case):
     assert [a.value for a in store.search(case.id, "alfa")] == ["Roma"]
     assert store.search(case.id, "sede in") != []
     assert store.search(case.id, "x") == [] and store.search(case.id, "milano") == []
+
+
+def test_a_watch_reports_what_a_recheck_added(store, case):
+    src = store.add_source(case.id, "https://example.org/rdap", b"r")
+    watch = store.add_watch(case.id, "sketch-1", "domain_to_registration", "alfa.it")
+    with pytest.raises(OsirisError):
+        store.add_watch(case.id, "sketch-1", "domain_to_registration", " alfa.it ")
+    with pytest.raises(OsirisError):
+        store.add_watch(case.id, "sketch-1", "", "alfa.it")
+
+    # first run: the baseline, nothing is reported
+    before = store.triples(case.id)
+    store.assert_(
+        case.id,
+        "domain:alfa.it",
+        "Domain",
+        "expires_on",
+        "2027-01-01",
+        source_id=src.id,
+    )
+    assert store.record_watch_run(watch.id, before) == []
+
+    # same data again: no change
+    before = store.triples(case.id)
+    store.assert_(
+        case.id,
+        "domain:alfa.it",
+        "Domain",
+        "expires_on",
+        "2027-01-01",
+        source_id=src.id,
+    )
+    assert store.record_watch_run(watch.id, before) == []
+    assert store.watches(case.id)[0].changed_at is None
+
+    # a new value: reported and logged
+    before = store.triples(case.id)
+    store.assert_(
+        case.id,
+        "domain:alfa.it",
+        "Domain",
+        "registrar",
+        "Nuovo S.r.l.",
+        source_id=src.id,
+    )
+    changes = store.record_watch_run(watch.id, before)
+    assert changes == [
+        {"entity": "domain:alfa.it", "prop": "registrar", "value": "Nuovo S.r.l."}
+    ]
+    seen = store.watches(case.id)[0]
+    assert seen.changed_at is not None and seen.last_changes == changes
+    assert store.audit(case.id)[-1].action == "watch_change"
+
+    # a failed run keeps the last known changes and records the error
+    assert (
+        store.record_watch_run(watch.id, store.triples(case.id), error="timeout") == []
+    )
+    seen = store.watches(case.id)[0]
+    assert seen.last_error == "timeout" and seen.last_changes == changes
+
+    store.remove_watch(case.id, watch.id)
+    assert store.watches(case.id) == []
+    with pytest.raises(OsirisError):
+        store.remove_watch(case.id, watch.id)
+
+
+def test_a_closed_case_takes_no_watch_and_a_purge_removes_them(store, case):
+    store.add_watch(case.id, "sketch-1", "domain_to_registration", "alfa.it")
+    store.close_case(case.id)
+    with pytest.raises(CaseNotCollectable):
+        store.add_watch(case.id, "sketch-1", "domain_to_archive", "alfa.it")
+
+    store.purge_case(case.id)
+
+    assert store.watches() == []

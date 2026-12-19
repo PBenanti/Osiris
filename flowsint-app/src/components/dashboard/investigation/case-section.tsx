@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Hypotheses } from './hypotheses'
-import { CaseSearch, CaseSources } from './case-tools'
+import { CaseSearch, CaseSources, CaseWatches } from './case-tools'
 import { caseService, type AuditEntry, type CaseCreate } from '@/api/case-service'
 
 const MIN_PURPOSE = 20
@@ -58,6 +58,12 @@ function describe(entry: AuditEntry): { what: string; detail: string } {
       return { what: 'Ipotesi scartata', detail: entry.target }
     case 'rate_source':
       return { what: 'Fonte valutata', detail: entry.target }
+    case 'add_watch':
+      return { what: 'Osservazione avviata', detail: entry.target }
+    case 'remove_watch':
+      return { what: 'Osservazione rimossa', detail: entry.target }
+    case 'watch_change':
+      return { what: 'Novità da un ricontrollo', detail: entry.target }
     case 'add_source': {
       const enricher = entry.target.match(/^osiris:enricher\/([^?]+)/)
       return { what: 'Raccolta registrata', detail: enricher ? enricher[1] : entry.target }
@@ -85,6 +91,7 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
   const [showAudit, setShowAudit] = useState(false)
   const [showTimeline, setShowTimeline] = useState(false)
   const [showSources, setShowSources] = useState(false)
+  const [showWatches, setShowWatches] = useState(false)
   const [sketchId, setSketchId] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -134,7 +141,10 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
         .join(', ')
       toast.success(
         `«${result.filename}» archiviato (${count(result.pages, 'pagina', 'pagine')}). ` +
-          (found ? `Riconosciuti: ${found}.` : 'Nessuna entità riconosciuta.')
+          (found ? `Riconosciuti: ${found}.` : 'Nessuna entità riconosciuta.') +
+          (Object.keys(result.metadata).length > 0
+            ? ` Metadati letti: ${Object.keys(result.metadata).length}.`
+            : '')
       )
     },
     onError: (e: Error) => toast.error(e.message)
@@ -245,6 +255,9 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
           <Button variant="ghost" size="sm" onClick={() => setShowSources((v) => !v)}>
             {showSources ? 'Nascondi fonti' : 'Fonti'}
           </Button>
+          <Button variant="ghost" size="sm" onClick={() => setShowWatches((v) => !v)}>
+            {showWatches ? 'Nascondi osservazioni' : 'Osservazioni'}
+          </Button>
           <Button variant="ghost" size="sm" onClick={() => setShowTimeline((v) => !v)}>
             {showTimeline ? 'Nascondi cronologia' : 'Cronologia'}
           </Button>
@@ -268,7 +281,7 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
           <input
             ref={fileInput}
             type="file"
-            accept=".pdf,.docx,.txt,.md,.html,.htm"
+            accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.html,.htm,.jpg,.jpeg,.png,.tif,.tiff,.webp"
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0]
@@ -298,7 +311,7 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
             ))}
           </select>
           <span className="text-xs text-muted-foreground">
-            PDF, DOCX, TXT, MD, HTML · max 25 MB
+            PDF, Office, testo, HTML, immagini · max 25 MB
           </span>
         </div>
       )}
@@ -313,6 +326,15 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
       {showSources && (
         <div className="mt-4 border-t pt-3">
           <CaseSources caseId={current.id} canRate={canEdit && current.collectable} />
+        </div>
+      )}
+      {showWatches && (
+        <div className="mt-4 border-t pt-3">
+          <CaseWatches
+            caseId={current.id}
+            canEdit={canEdit && current.collectable}
+            sketches={sketches}
+          />
         </div>
       )}
       {showTimeline && (

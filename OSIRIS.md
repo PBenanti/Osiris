@@ -230,6 +230,24 @@ Il campo di ricerca del riquadro cerca un testo tra le asserzioni del caso
 per pagina, e risposte grezze dei servizi. API: `GET /api/cases/{id}/sources`,
 `POST /api/cases/{id}/sources/{source_id}/reliability`, `GET /api/cases/{id}/search?q=`.
 
+## Osservazioni (monitoraggio)
+
+«Osservazioni» nel riquadro del caso mette un dominio o un nome sotto
+osservazione con un modulo a scelta (RDAP, certificati, archivio, LEI, TED,
+stampa). Una volta al giorno il worker rilancia il modulo come farebbe chi
+indaga: passa dal caso, scrive a registro con la sigla `monitor:`, produce
+asserzioni con fonte. Ciò che il caso afferma dopo e non affermava prima è la
+novità, mostrata sotto l'osservazione e annotata a registro.
+
+- Il primo passaggio fa da riferimento e non segnala novità.
+- «Controlla ora» lancia subito il ricontrollo.
+- A caso chiuso o scaduto le osservazioni si fermano; con la cancellazione
+  del caso spariscono.
+- Non ci sono notifiche: le novità si leggono aprendo il riquadro.
+
+API: `GET`/`POST /api/cases/{id}/watches`, `DELETE /api/cases/{id}/watches/{watch_id}`,
+`POST /api/cases/{id}/watches/{watch_id}/run`.
+
 ## Vaglio delle ipotesi
 
 Le ricerche per nome (LEI, liste di sanzioni, appalti) e l'ingestione non
@@ -254,7 +272,7 @@ API: `GET /api/cases/{id}/hypotheses`, `POST /api/cases/{id}/hypotheses/{asserti
 ## Documenti
 
 Dal riquadro del caso, «Carica un documento» accetta PDF, DOCX, TXT, MD e HTML
-fino a 25 MB. Il file viene archiviato per intero come fonte del caso e letto
+(e, per i soli metadati, XLSX, PPTX e immagini) fino a 25 MB. Il file viene archiviato per intero come fonte del caso e letto
 pagina per pagina; ciò che vi si riconosce diventa asserzione, con la pagina e
 il passo del testo in cui compare. Scegliendo uno sketch, il documento e le
 entità riconosciute compaiono anche nel grafo, legati da `MENTIONS`.
@@ -267,6 +285,21 @@ Il riconoscimento è a regole:
 | Domini | nomi con dominio nazionale di due lettere o uno dei più comuni generici |
 | Indirizzi IP | IPv4 validi |
 | Date | `2024-03-12`, `12/03/2024`, `12 marzo 2024`, `March 12, 2024`; registrate come proprietà del documento |
+
+Oltre al testo, l'ingestione legge ciò che il file dichiara di sé, e accetta
+anche XLSX, PPTX e immagini (JPG, PNG, TIFF, WEBP), che non hanno testo da
+leggere ma hanno metadati:
+
+| File | Metadati letti |
+| --- | --- |
+| PDF | titolo, autore, programma di creazione e di produzione, date di creazione e modifica |
+| DOCX, XLSX, PPTX | autore, ultimo a modificare, date, programma, organizzazione |
+| Immagini | data di scatto, apparecchio, programma di elaborazione, coordinate GPS, dimensioni |
+
+Sono registrati come proprietà del documento, con la nota «dichiarato dal file
+stesso»: i metadati si alterano con facilità, quindi sono indizi e non prove.
+Le date entrano nella cronologia. I nomi degli autori restano proprietà del
+file e non diventano nodi.
 
 Limiti: enti senza forma giuridica nel nome (ministeri, fondazioni, «Banca
 d'Italia») non vengono riconosciuti; i PDF fatti di sole immagini non hanno

@@ -21,6 +21,7 @@ from .models import (
     Kind,
     Reliability,
     Source,
+    Watch,
     utcnow,
 )
 
@@ -212,6 +213,8 @@ class Store:
             n = len(case.assertions)
             for a in list(case.assertions):
                 s.delete(a)
+            for w in s.scalars(select(Watch).where(Watch.case_id == case_id)):
+                s.delete(w)
             for src in list(case.sources):
                 s.delete(src)
             s.flush()
@@ -446,6 +449,103 @@ class Store:
             )
             s.flush()
             return hyp
+
+    # ---- monitoraggio ---------------------------------------------------
+
+    def add_watch(
+        self, case_id: str, sketch_id: str, module: str, target: str, owner_id: str = ""
+    ) -> Watch:
+        """Mette un'entità sotto osservazione: il modulo la ricontrollerà a
+        cadenza fissa finché il caso resta aperto."""
+        target, module = target.strip(), module.strip()
+        if not target or not module:
+            raise OsirisError("Servono il modulo e l'entità da osservare.")
+        with self._tx() as s:
+            self._collectable(s, case_id)
+            duplicate = s.scalars(
+                select(Watch).where(
+                    Watch.case_id == case_id,
+                    Watch.module == module,
+                    Watch.target == target,
+                )
+            ).first()
+            if duplicate is not None:
+                raise OsirisError("Questa osservazione esiste già.")
+            watch = Watch(
+                case_id=case_id,
+                sketch_id=str(sketch_id),
+                owner_id=str(owner_id),
+                module=module,
+                target=target,
+            )
+            s.add(watch)
+            self._log(s, "core", "add_watch", f"{module} su {target}", case_id)
+            s.flush()
+            return watch
+
+    def watches(self, case_id: str | None = None) -> list[Watch]:
+        with self._read() as s:
+            q = select(Watch).order_by(Watch.created_at, Watch.id)
+            if case_id:
+                q = q.where(Watch.case_id == case_id)
+            return list(s.scalars(q))
+
+    def remove_watch(self, case_id: str, watch_id: str) -> None:
+        with self._tx() as s:
+            watch = s.get(Watch, watch_id)
+            if watch is None or watch.case_id != case_id:
+                raise OsirisError("Osservazione non trovata in questo caso.")
+            self._log(
+                s, "core", "remove_watch", f"{watch.module} su {watch.target}", case_id
+            )
+            s.delete(watch)
+
+    def triples(self, case_id: str) -> set[tuple[str, str, str]]:
+        """Ciò che il caso afferma, senza riguardo a fonte e data: serve a
+        riconoscere che cosa una nuova raccolta ha aggiunto."""
+        with self._read() as s:
+            rows = s.execute(
+                select(Assertion.entity_id, Assertion.prop, Assertion.value).where(
+                    Assertion.case_id == case_id
+                )
+            )
+            return {tuple(row) for row in rows}
+
+    def record_watch_run(
+        self,
+        watch_id: str,
+        before: set[tuple[str, str, str]],
+        error: str = "",
+        keep: int = 50,
+    ) -> list[dict]:
+        """Chiude un ricontrollo: confronta il caso con com'era prima e annota
+        le novità. Il primo passaggio fa da riferimento e non ne segnala."""
+        with self._tx() as s:
+            watch = s.get_one(Watch, watch_id)
+            first_run = watch.last_run_at is None
+            watch.last_run_at = utcnow()
+            watch.last_error = error[:500]
+            if error or first_run:
+                return []
+            rows = s.execute(
+                select(Assertion.entity_id, Assertion.prop, Assertion.value).where(
+                    Assertion.case_id == watch.case_id
+                )
+            )
+            fresh = sorted({tuple(row) for row in rows} - before)
+            if fresh:
+                watch.last_changes = [
+                    {"entity": e, "prop": p, "value": v} for e, p, v in fresh[:keep]
+                ]
+                watch.changed_at = watch.last_run_at
+                self._log(
+                    s,
+                    "core",
+                    "watch_change",
+                    f"{watch.module} su {watch.target}: {len(fresh)} novità",
+                    watch.case_id,
+                )
+            return watch.last_changes if fresh else []
 
     def rate_source(
         self, case_id: str, source_id: str, reliability: Reliability

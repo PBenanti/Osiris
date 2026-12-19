@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { caseService } from '@/api/case-service'
 
@@ -140,6 +141,165 @@ export function CaseSearch({ caseId }: { caseId: string }) {
             </ul>
           )}
         </div>
+      )}
+    </div>
+  )
+}
+
+// Moduli adatti a un ricontrollo periodico: interrogano una fonte che cambia
+// nel tempo, senza chiavi e senza costi per chiamata.
+const WATCHABLE = [
+  ['domain_to_registration', 'registrazione del dominio (RDAP)'],
+  ['domain_to_certificates', 'certificati del dominio (crt.sh)'],
+  ['domain_to_archive', 'catture in archivio (Wayback)'],
+  ['org_to_lei', 'registro LEI per nome (GLEIF)'],
+  ['org_to_tenders', 'avvisi di gara UE (TED)'],
+  ['org_to_news', 'articoli di stampa (GDELT)']
+]
+
+type CaseWatchesProps = {
+  caseId: string
+  canEdit: boolean
+  sketches: { id: string; title: string }[]
+}
+
+// Osiris: entità ricontrollate ogni giorno finché il caso resta aperto. La
+// prima esecuzione fa da riferimento; dalle successive si vedono le novità.
+export function CaseWatches({ caseId, canEdit, sketches }: CaseWatchesProps) {
+  const queryClient = useQueryClient()
+  const key = ['osiris-watches', caseId]
+  const [module, setModule] = useState(WATCHABLE[0][0])
+  const [target, setTarget] = useState('')
+  const [sketchId, setSketchId] = useState(sketches[0]?.id ?? '')
+  const refresh = () => queryClient.invalidateQueries({ queryKey: key })
+
+  const { data: watches } = useQuery({
+    queryKey: key,
+    queryFn: () => caseService.watches(caseId)
+  })
+  const add = useMutation({
+    mutationFn: () => caseService.addWatch(caseId, sketchId, module, target),
+    onSuccess: () => {
+      setTarget('')
+      refresh()
+    },
+    onError: (e: Error) => toast.error(e.message)
+  })
+  const remove = useMutation({
+    mutationFn: (id: string) => caseService.removeWatch(caseId, id),
+    onSuccess: refresh,
+    onError: (e: Error) => toast.error(e.message)
+  })
+  const run = useMutation({
+    mutationFn: (id: string) => caseService.runWatch(caseId, id),
+    onSuccess: () => toast.success('Ricontrollo avviato: riaprire tra poco per l’esito.'),
+    onError: (e: Error) => toast.error(e.message)
+  })
+
+  return (
+    <div className="space-y-3 text-xs">
+      {(watches ?? []).length === 0 && (
+        <p className="text-muted-foreground">Nessuna entità sotto osservazione.</p>
+      )}
+      <ul className="space-y-2">
+        {(watches ?? []).map((watch) => (
+          <li key={watch.id}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="text-foreground">{watch.target}</span>{' '}
+                <span className="text-muted-foreground">
+                  · {watch.module} ·{' '}
+                  {watch.last_run_at
+                    ? `ultimo controllo ${new Date(watch.last_run_at).toLocaleString('it-IT')}`
+                    : 'mai controllata'}
+                </span>
+              </div>
+              {canEdit && (
+                <div className="flex shrink-0 gap-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={run.isPending}
+                    onClick={() => run.mutate(watch.id)}
+                  >
+                    Controlla ora
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={remove.isPending}
+                    onClick={() => remove.mutate(watch.id)}
+                  >
+                    Rimuovi
+                  </Button>
+                </div>
+              )}
+            </div>
+            {watch.last_error && (
+              <div className="text-destructive">Ultimo errore: {watch.last_error}</div>
+            )}
+            {watch.changed_at && watch.last_changes.length > 0 && (
+              <ul className="mt-1 space-y-0.5 border-l pl-2 text-muted-foreground">
+                <li className="text-foreground">
+                  Novità del {new Date(watch.changed_at).toLocaleDateString('it-IT')}
+                </li>
+                {watch.last_changes.map((change, i) => (
+                  <li key={i}>
+                    {entityLabel(change.entity)} · {change.prop}: {entityLabel(change.value)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+      {canEdit && sketches.length > 0 && (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (target.trim() && sketchId) add.mutate()
+          }}
+        >
+          <Input
+            className="h-8 w-48 text-xs"
+            placeholder="Dominio o nome da osservare"
+            value={target}
+            onChange={(e) => setTarget(e.target.value)}
+          />
+          <select
+            aria-label="Modulo da rilanciare"
+            className="h-8 rounded-md border bg-transparent px-2 text-xs text-foreground"
+            value={module}
+            onChange={(e) => setModule(e.target.value)}
+          >
+            {WATCHABLE.map(([name, label]) => (
+              <option key={name} value={name}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Sketch in cui scrivere i risultati"
+            className="h-8 rounded-md border bg-transparent px-2 text-xs text-foreground"
+            value={sketchId}
+            onChange={(e) => setSketchId(e.target.value)}
+          >
+            {sketches.map((sketch) => (
+              <option key={sketch.id} value={sketch.id}>
+                {sketch.title}
+              </option>
+            ))}
+          </select>
+          <Button type="submit" size="sm" variant="outline" disabled={add.isPending}>
+            Osserva
+          </Button>
+        </form>
+      )}
+      {canEdit && sketches.length === 0 && (
+        <p className="text-muted-foreground">
+          Per osservare un’entità serve almeno uno sketch in cui scrivere i risultati.
+        </p>
       )}
     </div>
   )

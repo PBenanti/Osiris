@@ -211,3 +211,118 @@ def test_two_companies_joined_by_a_conjunction_stay_two():
         "TotalEnergies SE",
     ]
     assert by_kind(mentions, "domain") == ["example.com", "sub.example.co.uk"]
+
+
+def _pdf_with_info():
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    writer.add_blank_page(width=595, height=842)
+    writer.add_metadata(
+        {
+            "/Author": "Ufficio Gare",
+            "/Creator": "Microsoft Word",
+            "/CreationDate": "D:20240312101500+01'00'",
+            "/ModDate": "D:20240401",
+        }
+    )
+    buffer = io.BytesIO()
+    writer.write(buffer)
+    return buffer.getvalue()
+
+
+def _office():
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("word/document.xml", "<w:document><w:p/></w:document>")
+        archive.writestr(
+            "docProps/core.xml",
+            "<cp:coreProperties><dc:creator>Studio Alfa</dc:creator>"
+            "<cp:lastModifiedBy>Segreteria</cp:lastModifiedBy>"
+            '<dcterms:created xsi:type="dcterms:W3CDTF">2023-11-02T09:00:00Z'
+            "</dcterms:created></cp:coreProperties>",
+        )
+        archive.writestr(
+            "docProps/app.xml",
+            "<Properties><Application>Microsoft Office Word</Application>"
+            "<Company>Alfa S.p.A.</Company></Properties>",
+        )
+    return buffer.getvalue()
+
+
+def _photo(with_gps=True):
+    from PIL import Image
+
+    image = Image.new("RGB", (40, 30), "white")
+    exif = Image.Exif()
+    exif[0x010F] = "Canon"
+    exif[0x0110] = "EOS R6"
+    exif[0x0132] = "2024:06:01 10:00:00"
+    exif.get_ifd(0x8769)[0x9003] = "2024:05:30 18:45:10"
+    if with_gps:
+        exif.get_ifd(0x8825).update(
+            {1: "N", 2: (41.0, 54.0, 10.8), 3: "E", 4: (12.0, 29.0, 46.9)}
+        )
+    buffer = io.BytesIO()
+    image.save(buffer, format="JPEG", exif=exif)
+    return buffer.getvalue()
+
+
+def test_a_pdf_declares_author_program_and_dates():
+    from flowsint_core.core.documents import extract_metadata
+
+    assert extract_metadata("gara.pdf", _pdf_with_info()) == {
+        "meta_author": "Ufficio Gare",
+        "meta_software": "Microsoft Word",
+        "meta_producer": "pypdf",
+        "meta_created": "2024-03-12",
+        "meta_modified": "2024-04-01",
+    }
+
+
+def test_an_office_file_declares_who_made_and_last_touched_it():
+    from flowsint_core.core.documents import extract_metadata
+
+    assert extract_metadata("nota.docx", _office()) == {
+        "meta_author": "Studio Alfa",
+        "meta_last_modified_by": "Segreteria",
+        "meta_created": "2023-11-02",
+        "meta_software": "Microsoft Office Word",
+        "meta_company": "Alfa S.p.A.",
+    }
+
+
+def test_a_photo_declares_when_where_and_with_what_it_was_taken():
+    from flowsint_core.core.documents import extract_metadata
+
+    meta = extract_metadata("foto.jpg", _photo())
+
+    assert meta["exif_taken_on"] == "2024-05-30"
+    assert meta["exif_camera"] == "Canon EOS R6"
+    assert meta["exif_gps"] == "41.90300, 12.49636"
+    assert meta["image_size"] == "40x30"
+    assert "exif_gps" not in extract_metadata("foto.jpg", _photo(with_gps=False))
+
+
+def test_metadata_never_breaks_on_bad_files():
+    from flowsint_core.core.documents import extract_metadata
+
+    assert extract_metadata("rotto.pdf", b"not a pdf") == {}
+    assert extract_metadata("rotto.jpg", b"not an image") == {}
+    assert extract_metadata("nota.txt", b"testo") == {}
+
+
+def test_metadata_is_recorded_as_claims_of_the_file(store, case):
+    graph = MagicMock()
+
+    result = ingest(store, case.id, "foto.jpg", _photo(), graph=graph)
+
+    assert result.pages == 0 and result.counts == {}
+    assert result.metadata["exif_gps"] == "41.90300, 12.49636"
+    with store._read() as s:
+        rows = s.query(Assertion).filter_by(entity_id="file:foto.jpg").all()
+    claims = {r.prop: (r.value, r.note) for r in rows}
+    assert claims["exif_taken_on"] == ("2024-05-30", "dichiarato dal file stesso")
+    assert claims["exif_camera"][0] == "Canon EOS R6"
+    node = graph.create_node_from_flowsint_type.call_args.kwargs["node_obj"]
+    assert node.exif_taken_on == "2024-05-30"
