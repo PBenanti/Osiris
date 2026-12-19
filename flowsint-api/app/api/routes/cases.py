@@ -15,6 +15,7 @@ from flowsint_core.core.documents import UnsupportedDocument, ingest
 from flowsint_core.core.graph import create_graph_service
 from flowsint_core.core.models import Profile, Sketch
 from flowsint_core.core.postgre_db import get_db
+from flowsint_core.core.provenance import reflect_review
 from flowsint_core.core.services import (
     NotFoundError,
     PermissionDeniedError,
@@ -77,6 +78,7 @@ class AssertionRead(BaseModel):
     note: str = ""
     review: Optional[str] = None
     review_note: str = ""
+    graph_changes: Optional[int] = None
 
 
 class ReviewBody(BaseModel):
@@ -251,7 +253,10 @@ def review_hypothesis(
         raise HTTPException(status_code=409, detail=str(e))
     except OsirisError as e:
         raise HTTPException(status_code=422, detail=str(e))
-    return _assertion(reviewed)
+    out = _assertion(reviewed)
+    case = store.get_case(case_id)
+    out.graph_changes = reflect_review(db, case.investigation_id, reviewed)
+    return out
 
 
 class IngestRead(BaseModel):

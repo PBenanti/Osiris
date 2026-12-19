@@ -17,7 +17,7 @@ import os
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Any, Callable, Optional
 
 from pydantic import BaseModel
@@ -219,3 +219,69 @@ def purge_expired_cases(
             session.rollback()
             log.error("Osiris: caso %s non cancellato: %s", case_id, e)
     return purged
+
+
+# Il vaglio di un'ipotesi si riflette sul grafo: l'arco scartato sparisce,
+# «forse coincide con» confermato diventa «coincide con».
+_MATCH_EDGE = """
+MATCH (a:$($from_type) {nodeLabel: $from_label, sketch_id: $sketch_id})
+      -[r:$($rel_label) {sketch_id: $sketch_id}]->
+      (b {nodeLabel: $to_label, sketch_id: $sketch_id})
+WHERE r.deleted_at IS NULL AND a.deleted_at IS NULL AND b.deleted_at IS NULL
+"""
+RETIRE_EDGE = _MATCH_EDGE + "SET r.deleted_at = $now RETURN count(r) AS changed"
+REPLACE_EDGE = (
+    _MATCH_EDGE
+    + """SET r.deleted_at = $now
+MERGE (a)-[n:$($new_label) {sketch_id: $sketch_id}]->(b)
+SET n.deleted_at = null
+RETURN count(n) AS changed"""
+)
+
+
+def reflect_review(
+    session: Session,
+    investigation_id: str,
+    hypothesis: Any,
+    run_query: Optional[Callable[[str, str, dict], list]] = None,
+) -> int:
+    """Porta sul grafo l'esito del vaglio di un'ipotesi su una relazione.
+    Restituisce il numero di archi modificati negli sketch dell'indagine;
+    un errore del grafo va nel log e non annulla il vaglio, già registrato."""
+    if not hypothesis.prop.startswith("rel:") or hypothesis.review is None:
+        return 0
+    rel_label = hypothesis.prop[4:]
+    if hypothesis.review == "rejected":
+        cypher, extra = RETIRE_EDGE, {}
+    elif rel_label == "POSSIBLY_SAME_AS":
+        cypher, extra = REPLACE_EDGE, {"new_label": "SAME_AS"}
+    else:
+        return 0  # un legame confermato resta l'arco che era
+    if run_query is None:
+        from .graph import create_graph_service
+
+        def run_query(sketch_id: str, query: str, params: dict) -> list:
+            service = create_graph_service(sketch_id=sketch_id, enable_batching=False)
+            return service.repository.query(query, params)
+
+    params = {
+        "from_type": hypothesis.schema,
+        "from_label": hypothesis.entity_id.split(":", 1)[-1],
+        "to_label": hypothesis.value.split(":", 1)[-1],
+        "rel_label": rel_label,
+        "now": datetime.now(timezone.utc).isoformat(),
+        **extra,
+    }
+    changed = 0
+    sketches = session.query(Sketch).filter(
+        Sketch.investigation_id == uuid.UUID(str(investigation_id))
+    )
+    for sketch in sketches:
+        try:
+            rows = run_query(
+                str(sketch.id), cypher, {**params, "sketch_id": str(sketch.id)}
+            )
+            changed += int(rows[0]["changed"]) if rows else 0
+        except Exception as e:
+            log.error("Osiris: grafo non aggiornato dopo il vaglio: %s", e)
+    return changed

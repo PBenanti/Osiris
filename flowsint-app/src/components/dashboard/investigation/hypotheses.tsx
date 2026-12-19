@@ -41,11 +41,15 @@ export function Hypotheses({ caseId, investigationId, canReview }: HypothesesPro
   const review = useMutation({
     mutationFn: ({ row, confirmed }: { row: Assertion; confirmed: boolean }) =>
       caseService.reviewHypothesis(caseId, row.id, confirmed, notes[row.id] ?? ''),
-    onSuccess: (_, { confirmed }) => {
+    onSuccess: (reviewed, { confirmed }) => {
       queryClient.invalidateQueries({ queryKey: key })
       queryClient.invalidateQueries({ queryKey: ['osiris-case', investigationId] })
       queryClient.invalidateQueries({ queryKey: ['osiris-audit', caseId] })
-      toast.success(confirmed ? 'Ipotesi confermata.' : 'Ipotesi scartata.')
+      const edges = reviewed.graph_changes ?? 0
+      toast.success(
+        (confirmed ? 'Ipotesi confermata.' : 'Ipotesi scartata.') +
+          (edges > 0 ? ' Grafo aggiornato: ricaricare lo sketch per vederlo.' : '')
+      )
     },
     onError: (e: Error) => toast.error(e.message)
   })

@@ -256,6 +256,7 @@ def test_hypotheses_are_listed_and_reviewed(client, db_session):
         headers=headers,
     )
     assert done.status_code == 200 and done.json()["review"] == "confirmed"
+    assert done.json()["graph_changes"] == 0  # no sketch in this investigation
     again = client.post(
         f"{base}/{hyp.id}/review", json={"confirmed": False}, headers=headers
     )

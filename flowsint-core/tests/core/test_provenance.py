@@ -252,3 +252,84 @@ def test_evidence_is_a_no_op_without_a_case(world):
 
     assert graph.create_node_from_flowsint_type.call_count == 2
     assert session.query(Source).count() == 0
+
+
+def _hypothesis(store, case, prop, value="organization:Alfa S.p.A."):
+    return store.assert_(
+        case.id, "organization:Alfa", "Organization", prop, value, kind=Kind.HYPOTHESIS
+    )
+
+
+def test_a_rejected_link_is_retired_from_the_graph(world):
+    store, session, investigation_id, sketch_id = world
+    case = store.open_case(
+        "Alfa",
+        PURPOSE,
+        date.today() + timedelta(days=30),
+        investigation_id=investigation_id,
+    )
+    hyp = _hypothesis(store, case, "rel:TENDERED_IN", "tender:1-2025")
+    reviewed = store.review_hypothesis(case.id, hyp.id, confirmed=False)
+    calls = []
+
+    def run(sketch, query, params):
+        calls.append((sketch, query, params))
+        return [{"changed": 1}]
+
+    assert provenance.reflect_review(session, investigation_id, reviewed, run) == 1
+    sketch, query, params = calls[0]
+    assert sketch == sketch_id and query == provenance.RETIRE_EDGE
+    assert params["from_type"] == "Organization"
+    assert (params["from_label"], params["rel_label"], params["to_label"]) == (
+        "Alfa",
+        "TENDERED_IN",
+        "1-2025",
+    )
+    assert params["sketch_id"] == sketch_id
+
+
+def test_a_confirmed_identity_replaces_the_tentative_edge(world):
+    store, session, investigation_id, _ = world
+    case = store.open_case(
+        "Alfa",
+        PURPOSE,
+        date.today() + timedelta(days=30),
+        investigation_id=investigation_id,
+    )
+    hyp = _hypothesis(store, case, "rel:POSSIBLY_SAME_AS")
+    reviewed = store.review_hypothesis(case.id, hyp.id, confirmed=True)
+    calls = []
+
+    def run(sketch, query, params):
+        calls.append((query, params))
+        return [{"changed": 1}]
+
+    assert provenance.reflect_review(session, investigation_id, reviewed, run) == 1
+    query, params = calls[0]
+    assert query == provenance.REPLACE_EDGE and params["new_label"] == "SAME_AS"
+
+
+def test_other_outcomes_leave_the_graph_alone(world):
+    store, session, investigation_id, _ = world
+    case = store.open_case(
+        "Alfa",
+        PURPOSE,
+        date.today() + timedelta(days=30),
+        investigation_id=investigation_id,
+    )
+    pending = _hypothesis(store, case, "rel:TENDERED_IN", "tender:1-2025")
+    kept = _hypothesis(store, case, "rel:TENDERED_IN", "tender:2-2025")
+    kept = store.review_hypothesis(case.id, kept.id, confirmed=True)
+    rejected = _hypothesis(store, case, "rel:TENDERED_IN", "tender:3-2025")
+    rejected = store.review_hypothesis(case.id, rejected.id, confirmed=False)
+
+    def broken(sketch, query, params):
+        raise RuntimeError("neo4j down")
+
+    never = MagicMock()
+    assert provenance.reflect_review(session, investigation_id, pending, never) == 0
+    assert provenance.reflect_review(session, investigation_id, kept, never) == 0
+    assert not never.called
+    # a graph failure is logged, the review stands
+    assert provenance.reflect_review(session, investigation_id, rejected, broken) == 0
+    assert store.hypotheses(case.id)[2].review == "rejected"

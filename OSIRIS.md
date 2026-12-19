@@ -164,8 +164,10 @@ proposte; chi indaga le conferma o le scarta, con un motivo facoltativo.
 - Ogni esito va a registro.
 - Il vaglio richiede un caso aperto.
 
-Il grafo non cambia con il vaglio: l'arco proposto resta com'è. L'esito si
-legge nel riquadro del caso, nella scheda «Fonti» e nel rapporto.
+Il vaglio si riflette sul grafo di ogni sketch dell'indagine: un legame
+scartato viene tolto, e `POSSIBLY_SAME_AS` confermato diventa `SAME_AS`. Gli
+altri legami confermati restano l'arco che erano. I due nodi non vengono fusi.
+Se il grafo non risponde, il vaglio resta valido e l'errore va nel log.
 
 API: `GET /api/cases/{id}/hypotheses`, `POST /api/cases/{id}/hypotheses/{assertion_id}/review`.
 

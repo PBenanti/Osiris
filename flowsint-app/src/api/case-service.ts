@@ -44,6 +44,7 @@ export type Assertion = {
   note: string
   review: 'confirmed' | 'rejected' | null
   review_note: string
+  graph_changes?: number | null
 }
 
 export type IngestResult = {
