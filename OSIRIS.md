@@ -206,6 +206,30 @@ certificato, prima cattura in archivio, pubblicazione di un avviso, date citate
 nei documenti. Le ipotesi scartate restano fuori. La stessa tabella apre il
 rapporto DOCX. API: `GET /api/cases/{id}/timeline`.
 
+## Fonti di riferimento
+
+| Arricchitore | Fonte | Che cosa restituisce |
+| --- | --- | --- |
+| `org_to_wikidata` | Wikidata (senza chiave, CC0) | le schede con quel nome, escluse le persone, con LEI, sito ufficiale, data di fondazione, ISIN; legate da `POSSIBLY_SAME_AS` come ipotesi. Paese, controllante e sede arrivano come identificativi Wikidata (Q…), non come nomi |
+| `org_to_news` | GDELT (senza chiave) | fino a 50 articoli recenti il cui testo contiene il nome esatto, come nodi Website datati, legati da `NAMED_IN` |
+
+Wikidata è compilata da volontari: affidabilità assegnata C, utile per
+incrociare identificativi da riscontrare poi sulla fonte primaria. GDELT è un
+indice: attesta che l'articolo esiste e contiene il nome, non il suo contenuto
+né che parli proprio di quell'organizzazione e non di un'omonima.
+
+## Valutazione delle fonti e ricerca
+
+«Fonti» nel riquadro del caso elenca le fonti con il grado di affidabilità
+(scala A–F) assegnato in partenza dal modulo che le ha raccolte; chi indaga può
+cambiarlo, e la modifica va a registro. Il grado compare nel rapporto accanto a
+ogni citazione.
+
+Il campo di ricerca del riquadro cerca un testo tra le asserzioni del caso
+(entità, valori, note) e dentro le copie archiviate: documenti caricati, pagina
+per pagina, e risposte grezze dei servizi. API: `GET /api/cases/{id}/sources`,
+`POST /api/cases/{id}/sources/{source_id}/reliability`, `GET /api/cases/{id}/search?q=`.
+
 ## Vaglio delle ipotesi
 
 Le ricerche per nome (LEI, liste di sanzioni, appalti) e l'ingestione non

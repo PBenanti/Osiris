@@ -251,3 +251,29 @@ def test_a_hypothesis_is_confirmed_or_rejected_once(store, case):
     store.close_case(case.id)
     with pytest.raises(CaseNotCollectable):
         store.review_hypothesis(case.id, other.id, confirmed=True)
+
+
+def test_a_source_is_rated_and_assertions_are_searched(store, case):
+    src = store.add_source(
+        case.id, "https://example.org/reg", b"r", publisher="Registro"
+    )
+    store.assert_(
+        case.id,
+        "organization:Alfa",
+        "Organization",
+        "seat",
+        "Roma",
+        source_id=src.id,
+        note="p. 3: «sede in Roma»",
+    )
+
+    rated = store.rate_source(case.id, src.id, Reliability.B)
+
+    assert rated.reliability is Reliability.B
+    assert store.audit(case.id)[-1].target == "Registro: F → B"
+    with pytest.raises(OsirisError):
+        store.rate_source(case.id, "missing", Reliability.A)
+    assert [a.value for a in store.search(case.id, "ROMA")] == ["Roma"]
+    assert [a.value for a in store.search(case.id, "alfa")] == ["Roma"]
+    assert store.search(case.id, "sede in") != []
+    assert store.search(case.id, "x") == [] and store.search(case.id, "milano") == []

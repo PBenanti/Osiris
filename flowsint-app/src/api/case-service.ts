@@ -66,6 +66,21 @@ export type TimelineEvent = {
   source: string
 }
 
+export type CaseSource = {
+  id: string
+  url: string
+  publisher: string
+  license: string
+  reliability: string
+  retrieved_at: string
+  sha256: string | null
+}
+
+export type SearchResult = {
+  assertions: Assertion[]
+  passages: { source_id: string; source: string; page: number; snippet: string }[]
+}
+
 export type CaseCreate = {
   title: string
   purpose: string
@@ -130,6 +145,20 @@ export const caseService = {
   },
   timeline: async (caseId: string): Promise<TimelineEvent[]> => {
     return fetchWithAuth(`/api/cases/${caseId}/timeline`, { method: 'GET' })
+  },
+  sources: async (caseId: string): Promise<CaseSource[]> => {
+    return fetchWithAuth(`/api/cases/${caseId}/sources`, { method: 'GET' })
+  },
+  rateSource: async (caseId: string, sourceId: string, grade: string): Promise<CaseSource> => {
+    return fetchWithAuth(`/api/cases/${caseId}/sources/${sourceId}/reliability`, {
+      method: 'POST',
+      body: JSON.stringify({ reliability: grade })
+    })
+  },
+  search: async (caseId: string, text: string): Promise<SearchResult> => {
+    return fetchWithAuth(`/api/cases/${caseId}/search?q=${encodeURIComponent(text)}`, {
+      method: 'GET'
+    })
   },
   audit: async (caseId: string): Promise<AuditEntry[]> => {
     return fetchWithAuth(`/api/cases/${caseId}/audit`, { method: 'GET' })

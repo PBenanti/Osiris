@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
-from flowsint_core.core.documents import UnsupportedDocument, ingest
+from flowsint_core.core.documents import UnsupportedDocument, ingest, search_archive
 from flowsint_core.core.graph import create_graph_service
 from flowsint_core.core.models import Profile, Sketch
 from flowsint_core.core.postgre_db import get_db
@@ -21,7 +21,7 @@ from flowsint_core.core.services import (
     PermissionDeniedError,
     create_investigation_service,
 )
-from osiris_core import CaseNotCollectable, OsirisError, Store
+from osiris_core import CaseNotCollectable, OsirisError, Reliability, Store
 from osiris_core.report import build_report, timeline
 
 router = APIRouter()
@@ -355,3 +355,84 @@ def get_timeline(
     """Le asserzioni datate del caso, in ordine di tempo."""
     _owned_case(db, store, current_user, case_id, "read")
     return timeline(store, case_id)
+
+
+class SourceRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    url: str
+    publisher: str
+    license: str
+    reliability: str
+    retrieved_at: datetime
+    sha256: Optional[str]
+
+
+class RatingBody(BaseModel):
+    reliability: Reliability
+
+
+def _source(source) -> SourceRead:
+    out = SourceRead.model_validate(source)
+    out.reliability = source.reliability.value
+    return out
+
+
+@router.get("/{case_id}/sources", response_model=List[SourceRead])
+def get_sources(
+    case_id: str,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    _owned_case(db, store, current_user, case_id, "read")
+    return [_source(s) for s in store.sources(case_id)]
+
+
+@router.post("/{case_id}/sources/{source_id}/reliability", response_model=SourceRead)
+def rate_source(
+    case_id: str,
+    source_id: str,
+    body: RatingBody,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    """Chi indaga assegna a una fonte il grado di affidabilità, da A a F."""
+    _owned_case(db, store, current_user, case_id, "update")
+    try:
+        return _source(store.rate_source(case_id, source_id, body.reliability))
+    except CaseNotCollectable as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except OsirisError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+class SearchRead(BaseModel):
+    assertions: List[AssertionRead]
+    passages: List[dict]
+
+
+@router.get("/{case_id}/search", response_model=SearchRead)
+def search_case(
+    case_id: str,
+    q: str,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    """Cerca un testo tra le asserzioni del caso e dentro le copie archiviate."""
+    _owned_case(db, store, current_user, case_id, "read")
+    return SearchRead(
+        assertions=[_assertion(a) for a in store.search(case_id, q)],
+        passages=[
+            {
+                "source_id": h.source_id,
+                "source": h.source,
+                "page": h.page,
+                "snippet": h.snippet,
+            }
+            for h in search_archive(store, case_id, q)
+        ],
+    )

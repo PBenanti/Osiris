@@ -292,3 +292,74 @@ def test_the_timeline_lists_dated_assertions_in_order(client, db_session):
         client.get(f"/api/cases/{case['id']}/timeline", headers=stranger).status_code
         == 403
     )
+
+
+def test_sources_are_listed_rated_and_the_rating_is_logged(client, db_session):
+    headers, case, _ = _with_sketch(client, db_session)
+    client.post(
+        f"/api/cases/{case['id']}/documents",
+        files={"file": ("verbale.txt", TEXT)},
+        headers=headers,
+    )
+    base = f"/api/cases/{case['id']}/sources"
+    stranger, _ = _seed(db_session)
+
+    listed = client.get(base, headers=headers).json()
+    assert [(s["url"], s["reliability"]) for s in listed] == [
+        ("upload:verbale.txt", "F")
+    ]
+    rated = client.post(
+        f"{base}/{listed[0]['id']}/reliability",
+        json={"reliability": "B"},
+        headers=headers,
+    )
+    assert rated.status_code == 200 and rated.json()["reliability"] == "B"
+    bad = client.post(
+        f"{base}/{listed[0]['id']}/reliability",
+        json={"reliability": "Z"},
+        headers=headers,
+    )
+    assert bad.status_code == 422
+    assert (
+        client.post(
+            f"{base}/missing/reliability", json={"reliability": "A"}, headers=headers
+        ).status_code
+        == 404
+    )
+    assert client.get(base, headers=stranger).status_code == 403
+    audit = client.get(f"/api/cases/{case['id']}/audit", headers=headers).json()
+    assert audit[-1]["action"] == "rate_source"
+    assert audit[-1]["target"] == "documento caricato: F → B"
+
+
+def test_search_looks_in_assertions_and_in_archived_text(client, db_session):
+    headers, case, _ = _with_sketch(client, db_session)
+    client.post(
+        f"/api/cases/{case['id']}/documents",
+        files={
+            "file": (
+                "verbale.txt",
+                TEXT
+                + b" "
+                + b"parole di riempimento " * 12
+                + b"Clausola riservata al punto 7.",
+            )
+        },
+        headers=headers,
+    )
+    url = f"/api/cases/{case['id']}/search"
+
+    found = client.get(url, params={"q": "alfa costruzioni"}, headers=headers).json()
+    assert {a["entity_id"] for a in found["assertions"]} >= {
+        "organization:Alfa Costruzioni S.p.A."
+    }
+    only_text = client.get(
+        url, params={"q": "CLAUSOLA riservata"}, headers=headers
+    ).json()
+    assert only_text["assertions"] == []
+    assert [(p["source"], p["page"]) for p in only_text["passages"]] == [
+        ("documento caricato", 1)
+    ]
+    assert "punto 7" in only_text["passages"][0]["snippet"]
+    empty = client.get(url, params={"q": "x"}, headers=headers).json()
+    assert empty == {"assertions": [], "passages": []}

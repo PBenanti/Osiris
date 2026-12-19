@@ -447,6 +447,50 @@ class Store:
             s.flush()
             return hyp
 
+    def rate_source(
+        self, case_id: str, source_id: str, reliability: Reliability
+    ) -> Source:
+        """Chi indaga assegna a una fonte il suo grado di affidabilità (A–F).
+        La valutazione va a registro, con il grado precedente e quello nuovo."""
+        with self._tx() as s:
+            self._collectable(s, case_id)
+            src = s.get(Source, source_id)
+            if src is None or src.case_id != case_id:
+                raise OsirisError("Fonte non trovata in questo caso.")
+            before = src.reliability
+            src.reliability = reliability
+            self._log(
+                s,
+                "core",
+                "rate_source",
+                f"{src.publisher or src.url}: {before.value} → {reliability.value}",
+                case_id,
+            )
+            s.flush()
+            return src
+
+    def search(self, case_id: str, text: str, limit: int = 100) -> list[Assertion]:
+        """Asserzioni del caso che contengono `text` nell'entità, nel valore o
+        nella nota, senza distinguere maiuscole e minuscole."""
+        needle = text.strip().lower()
+        if len(needle) < 2:
+            return []
+        like = "%" + needle.replace("%", "").replace("_", " ") + "%"
+        with self._read() as s:
+            return list(
+                s.scalars(
+                    select(Assertion)
+                    .where(
+                        Assertion.case_id == case_id,
+                        func.lower(Assertion.entity_id).like(like)
+                        | func.lower(Assertion.value).like(like)
+                        | func.lower(Assertion.note).like(like),
+                    )
+                    .order_by(Assertion.entity_id, Assertion.collected_at)
+                    .limit(limit)
+                )
+            )
+
     def sources(self, case_id: str) -> list[Source]:
         with self._read() as s:
             return list(

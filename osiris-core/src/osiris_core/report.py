@@ -30,12 +30,25 @@ SCHEMA_TITLE = {
     "Domain": "Domini",
     "Ip": "Indirizzi IP",
     "File": "Documenti",
+    "Website": "Pagine e articoli",
 }
 # Nomi leggibili di proprietà e relazioni; ciò che manca resta com'è.
 PROP = {
     "name": "denominazione",
     "lei": "LEI",
     "tax_code": "codice fiscale",
+    "wikidata_id": "identificativo Wikidata",
+    "wikidata_url": "scheda Wikidata",
+    "wikidata_description": "descrizione su Wikidata",
+    "wikidata_country": "paese (identificativo Wikidata)",
+    "wikidata_parent": "controllante (identificativo Wikidata)",
+    "wikidata_headquarters": "sede (identificativo Wikidata)",
+    "website": "sito ufficiale",
+    "isin": "ISIN",
+    "published_on": "pubblicato il",
+    "outlet": "testata",
+    "language": "lingua",
+    "outlet_country": "paese della testata",
     "jurisdiction": "giurisdizione",
     "country": "paese",
     "legal_form": "forma giuridica",
@@ -99,6 +112,7 @@ REL = {
     "TENDERED_IN": "offerente in",
     "BUYER_IN": "stazione appaltante in",
     "AWARDED": "aggiudicataria di",
+    "NAMED_IN": "nominata in",
     "HAS_SUBDOMAIN": "sottodominio",
     "REGISTERED_THROUGH": "registrato tramite",
 }
@@ -110,6 +124,7 @@ ACTION = {
     "add_source": "fonte registrata",
     "confirm_hypothesis": "ipotesi confermata",
     "reject_hypothesis": "ipotesi scartata",
+    "rate_source": "fonte valutata",
 }
 RELIABILITY = {
     "A": "A (pienamente affidabile)",

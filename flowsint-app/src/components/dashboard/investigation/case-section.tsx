@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Hypotheses } from './hypotheses'
+import { CaseSearch, CaseSources } from './case-tools'
 import { caseService, type AuditEntry, type CaseCreate } from '@/api/case-service'
 
 const MIN_PURPOSE = 20
@@ -55,6 +56,8 @@ function describe(entry: AuditEntry): { what: string; detail: string } {
       return { what: 'Ipotesi confermata', detail: entry.target }
     case 'reject_hypothesis':
       return { what: 'Ipotesi scartata', detail: entry.target }
+    case 'rate_source':
+      return { what: 'Fonte valutata', detail: entry.target }
     case 'add_source': {
       const enricher = entry.target.match(/^osiris:enricher\/([^?]+)/)
       return { what: 'Raccolta registrata', detail: enricher ? enricher[1] : entry.target }
@@ -81,6 +84,7 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
   const [retainUntil, setRetainUntil] = useState(inDays(90))
   const [showAudit, setShowAudit] = useState(false)
   const [showTimeline, setShowTimeline] = useState(false)
+  const [showSources, setShowSources] = useState(false)
   const [sketchId, setSketchId] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -238,6 +242,9 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
           >
             Rapporto DOCX
           </Button>
+          <Button variant="ghost" size="sm" onClick={() => setShowSources((v) => !v)}>
+            {showSources ? 'Nascondi fonti' : 'Fonti'}
+          </Button>
           <Button variant="ghost" size="sm" onClick={() => setShowTimeline((v) => !v)}>
             {showTimeline ? 'Nascondi cronologia' : 'Cronologia'}
           </Button>
@@ -300,6 +307,14 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
         investigationId={investigationId}
         canReview={canEdit && current.collectable}
       />
+      <div className="mt-4 border-t pt-3">
+        <CaseSearch caseId={current.id} />
+      </div>
+      {showSources && (
+        <div className="mt-4 border-t pt-3">
+          <CaseSources caseId={current.id} canRate={canEdit && current.collectable} />
+        </div>
+      )}
       {showTimeline && (
         <div className="mt-4 border-t pt-3">
           {(events ?? []).length === 0 ? (

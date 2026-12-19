@@ -343,3 +343,60 @@ def ingest(
         characters=sum(len(p) for p in pages),
         counts={k: v for k, v in counts.items() if v},
     )
+
+
+# ---- ricerca nelle copie archiviate ----------------------------------------
+
+MAX_SEARCHED = 10 * 1024 * 1024
+
+
+@dataclass
+class Hit:
+    source_id: str
+    source: str
+    page: int
+    snippet: str
+
+
+def _archived_pages(store: Store, source: Any) -> list[str]:
+    content = store.read_archived(source)
+    if len(content) > MAX_SEARCHED:
+        return []
+    if source.url.startswith("upload:"):
+        try:
+            return extract_text(source.url.removeprefix("upload:"), content)
+        except UnsupportedDocument:
+            return []
+    return [_decode(content)]
+
+
+def search_archive(store: Store, case_id: str, text: str, limit: int = 50) -> list[Hit]:
+    """Passi delle copie archiviate del caso che contengono `text`: documenti
+    caricati (pagina per pagina) e risposte grezze dei servizi."""
+    needle = text.strip().casefold()
+    if len(needle) < 2:
+        return []
+    hits: list[Hit] = []
+    for source in store.sources(case_id):
+        if not source.sha256:
+            continue
+        try:
+            pages = _archived_pages(store, source)
+        except Exception:
+            continue
+        for number, page in enumerate(pages, start=1):
+            folded = page.casefold()
+            start = folded.find(needle)
+            while start != -1 and len(hits) < limit:
+                hits.append(
+                    Hit(
+                        source_id=source.id,
+                        source=source.publisher or source.url,
+                        page=number,
+                        snippet=_snippet(page, start, start + len(needle)),
+                    )
+                )
+                start = folded.find(needle, start + len(needle) + 140)
+            if len(hits) >= limit:
+                return hits
+    return hits
