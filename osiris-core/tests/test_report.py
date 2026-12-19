@@ -112,11 +112,11 @@ def test_facts_inferences_and_hypotheses_are_told_apart(store):
     body = text_of(parts(build_report(store, filled(store).id))["word/document.xml"])
 
     assert "Alfa &amp; &lt;figli&gt;" in body
-    assert "lei: L1; jurisdiction: IT." in body
-    assert "Ipotesi da verificare. POSSIBLY_SAME_AS → Alfa S.p.A." in body
+    assert "LEI: L1; giurisdizione: IT." in body
+    assert "Ipotesi da verificare. forse coincide con → Alfa S.p.A." in body
     assert "S.p.A.." not in body
     assert "Inferenza. controlled_by: Gamma (confidenza 60%)." in body
-    assert "mentioned_in: verbale.txt (p. 2: «vedi alfa.it»)." in body
+    assert "citata in: verbale.txt (p. 2: «vedi alfa.it»)." in body
     assert body.index("Organizzazioni") < body.index("Domini")
     assert "Catena del registro delle interrogazioni: integra." in body
     assert "interrogazione" in body and "org_to_lei" in body
@@ -138,3 +138,29 @@ def test_enricher_runs_are_cited_by_name(store):
     assert source_note(run).startswith("Raccolta «domain_to_dns» del ")
     with pytest.raises(ValueError):
         build_report(store, "missing")
+
+
+def test_reviewed_hypotheses_show_their_outcome(store):
+    case = filled(store)
+    hyp = store.hypotheses(case.id)[0]
+    store.review_hypothesis(case.id, hyp.id, confirmed=True, note="stesso LEI")
+    other = store.assert_(
+        case.id,
+        ALFA,
+        "Organization",
+        "rel:TENDERED_IN",
+        "tender:1-2025",
+        kind=Kind.HYPOTHESIS,
+    )
+    store.review_hypothesis(case.id, other.id, confirmed=False, note="omonimia")
+
+    body = text_of(parts(build_report(store, case.id))["word/document.xml"])
+
+    assert "Ipotesi confermata. forse coincide con → Alfa S.p.A." in body
+    assert (
+        "Inferenza. coincide con → Alfa S.p.A. (confermata da chi indaga: "
+        "stesso LEI) (confidenza 90%)." in body
+    )
+    assert "Ipotesi scartata. offerente in → 1-2025 (motivo: omonimia)." in body
+    assert "di cui 0 ancora da vagliare" in body
+    assert "ipotesi confermata" in body and "ipotesi scartata" in body

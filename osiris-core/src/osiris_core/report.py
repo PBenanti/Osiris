@@ -29,12 +29,65 @@ SCHEMA_TITLE = {
     "Ip": "Indirizzi IP",
     "File": "Documenti",
 }
+# Nomi leggibili di proprietà e relazioni; ciò che manca resta com'è.
+PROP = {
+    "name": "denominazione",
+    "lei": "LEI",
+    "jurisdiction": "giurisdizione",
+    "country": "paese",
+    "legal_form": "forma giuridica",
+    "entity_status": "stato dell’entità",
+    "legal_address": "sede legale",
+    "headquarters_address": "sede operativa",
+    "registration_authority": "registro",
+    "registration_number": "numero di registro",
+    "founded": "costituita il",
+    "lei_status": "stato del LEI",
+    "lei_corroboration": "corroborazione del LEI",
+    "lei_last_update": "LEI aggiornato il",
+    "direct_parent_exception": "controllante diretta non dichiarata",
+    "ultimate_parent_exception": "controllante ultima non dichiarata",
+    "opensanctions_id": "identificativo OpenSanctions",
+    "opensanctions_url": "scheda OpenSanctions",
+    "watchlist_topics": "categorie di rischio",
+    "watchlist_programs": "programmi sanzionatori",
+    "watchlist_datasets": "liste di provenienza",
+    "watchlist_target": "elencata come bersaglio",
+    "match_score": "somiglianza con l’entità cercata",
+    "publication_number": "numero di pubblicazione",
+    "title": "titolo",
+    "notice_type": "tipo di avviso",
+    "publication_date": "pubblicato il",
+    "buyer": "stazione appaltante",
+    "value": "valore",
+    "url": "indirizzo",
+    "source": "pubblicato su",
+    "domain": "dominio",
+    "root": "dominio principale",
+    "address": "indirizzo",
+    "filename": "nome del file",
+    "hash_sha256": "SHA-256",
+    "mentioned_in": "citata in",
+    "mentions_date": "data citata",
+}
+REL = {
+    "RESOLVES_TO": "risolve in",
+    "MENTIONS": "cita",
+    "POSSIBLY_SAME_AS": "forse coincide con",
+    "SAME_AS": "coincide con",
+    "HAS_DIRECT_PARENT": "controllante diretta",
+    "HAS_ULTIMATE_PARENT": "controllante ultima",
+    "TENDERED_IN": "offerente in",
+    "BUYER_IN": "stazione appaltante in",
+}
 ACTION = {
     "open_case": "caso aperto",
     "close_case": "caso chiuso",
     "purge_case": "dati cancellati",
     "query": "interrogazione",
     "add_source": "fonte registrata",
+    "confirm_hypothesis": "ipotesi confermata",
+    "reject_hypothesis": "ipotesi scartata",
 }
 RELIABILITY = {
     "A": "A (pienamente affidabile)",
@@ -79,10 +132,18 @@ def source_note(source: Source) -> str:
 
 def _claim(a: Assertion) -> str:
     if a.prop.startswith("rel:"):
-        text = f"{a.prop[4:]} → {_label(a.value)}"
+        text = f"{REL.get(a.prop[4:], a.prop[4:])} → {_label(a.value)}"
     else:
-        text = f"{a.prop}: {a.value}"
+        text = f"{PROP.get(a.prop, a.prop)}: {a.value}"
     return f"{text} ({a.note})" if a.note else text
+
+
+def _heading(kind: Kind, review: str | None) -> str | None:
+    if kind is Kind.HYPOTHESIS and review == "confirmed":
+        return "Ipotesi confermata"
+    if kind is Kind.HYPOTHESIS and review == "rejected":
+        return "Ipotesi scartata"
+    return KIND_TITLE[kind]
 
 
 # ---- OOXML -----------------------------------------------------------------
@@ -322,6 +383,9 @@ def build_report(store: Store, case_id: str, today: date | None = None) -> bytes
     for a in assertions:
         by_kind[a.kind] += 1
     entities = {a.entity_id for a in assertions}
+    pending = sum(
+        1 for a in assertions if a.kind is Kind.HYPOTHESIS and a.review is None
+    )
     if queries:
         first, last = _day(queries[0].at), _day(queries[-1].at)
         period = f"Il {first}" if first == last else f"Tra il {first} e il {last}"
@@ -336,9 +400,10 @@ def build_report(store: Store, case_id: str, today: date | None = None) -> bytes
     doc.add(
         "Ogni dato riportato è legato in nota alla fonte da cui proviene. Il "
         "rapporto distingue tre livelli: i fatti, letti in una fonte "
-        f"({by_kind[Kind.FACT]}); le inferenze, dedotte da altri dati "
-        f"({by_kind[Kind.INFERENCE]}); le ipotesi, che attendono verifica "
-        f"({by_kind[Kind.HYPOTHESIS]}). Un’ipotesi non è un accertamento."
+        f"({by_kind[Kind.FACT]}); le inferenze, dedotte da altri dati o "
+        f"confermate da chi indaga ({by_kind[Kind.INFERENCE]}); le ipotesi "
+        f"({by_kind[Kind.HYPOTHESIS]}, di cui {pending} ancora da vagliare). "
+        "Un’ipotesi non è un accertamento."
     )
     chain = "integra" if store.verify_audit() else "ALTERATA"
     doc.add(f"Catena del registro delle interrogazioni: {chain}.")
@@ -359,11 +424,12 @@ def build_report(store: Store, case_id: str, today: date | None = None) -> bytes
         doc.add(SCHEMA_TITLE.get(schema, schema), "Heading2")
         for eid in sorted(by_schema[schema], key=str.casefold):
             doc.add(_label(eid), "Heading3")
-            groups: dict[tuple[Kind, str | None], list[Assertion]] = defaultdict(list)
+            groups: dict[tuple, list[Assertion]] = defaultdict(list)
             for a in by_schema[schema][eid]:
-                groups[(a.kind, a.source_id)].append(a)
-            for (kind, source_id), rows in sorted(
-                groups.items(), key=lambda g: (list(Kind).index(g[0][0]), g[0][1] or "")
+                groups[(a.kind, a.source_id, a.review, a.review_note)].append(a)
+            for (kind, source_id, review, review_note), rows in sorted(
+                groups.items(),
+                key=lambda g: (list(Kind).index(g[0][0]), g[0][1] or "", g[0][2] or ""),
             ):
                 seen: list[str] = []
                 for a in rows:
@@ -371,12 +437,15 @@ def build_report(store: Store, case_id: str, today: date | None = None) -> bytes
                     if claim not in seen:
                         seen.append(claim)
                 inner = ""
-                if KIND_TITLE[kind]:
-                    inner += _run(f"{KIND_TITLE[kind]}. ", italic=True)
+                heading = _heading(kind, review)
+                if heading:
+                    inner += _run(f"{heading}. ", italic=True)
                 text = "; ".join(seen)
                 if kind is Kind.INFERENCE:
                     least = min(a.confidence for a in rows)
                     text += f" (confidenza {round(least * 100)}%)"
+                if review == "rejected" and review_note:
+                    text += f" (motivo: {review_note})"
                 inner += _run(text if text.endswith(".") else text + ".")
                 source = sources.get(source_id) if source_id else None
                 if source is not None:

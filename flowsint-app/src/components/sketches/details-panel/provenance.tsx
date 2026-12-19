@@ -51,9 +51,12 @@ export default function Provenance({ investigationId, nodeType, nodeLabel }: Pro
             <span className="text-muted-foreground">{row.prop}</span>
             <span className="shrink-0 text-muted-foreground">
               {KIND_LABEL[row.kind] ?? row.kind}
+              {row.review === 'confirmed' && ' confermata'}
+              {row.review === 'rejected' && ' scartata'}
             </span>
           </div>
           <div className="break-all text-foreground">{row.value}</div>
+          {row.note && <div className="text-muted-foreground">{row.note}</div>}
           <div className="text-muted-foreground">
             {row.source_url?.startsWith('https://') ? (
               <a className="underline" href={row.source_url} target="_blank" rel="noreferrer">

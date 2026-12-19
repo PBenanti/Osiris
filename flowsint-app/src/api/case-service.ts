@@ -16,6 +16,7 @@ export type OsirisCase = {
   n_assertions: number
   n_entities: number
   n_sources: number
+  n_pending: number
 }
 
 export type AuditEntry = {
@@ -40,6 +41,9 @@ export type Assertion = {
   source_id: string | null
   source_url: string | null
   source_publisher: string | null
+  note: string
+  review: 'confirmed' | 'rejected' | null
+  review_note: string
 }
 
 export type IngestResult = {
@@ -96,6 +100,22 @@ export const caseService = {
     link.download = filename
     link.click()
     URL.revokeObjectURL(url)
+  },
+  hypotheses: async (caseId: string, pendingOnly = false): Promise<Assertion[]> => {
+    return fetchWithAuth(`/api/cases/${caseId}/hypotheses?pending_only=${pendingOnly}`, {
+      method: 'GET'
+    })
+  },
+  reviewHypothesis: async (
+    caseId: string,
+    assertionId: string,
+    confirmed: boolean,
+    note: string
+  ): Promise<Assertion> => {
+    return fetchWithAuth(`/api/cases/${caseId}/hypotheses/${assertionId}/review`, {
+      method: 'POST',
+      body: JSON.stringify({ confirmed, note })
+    })
   },
   audit: async (caseId: string): Promise<AuditEntry[]> => {
     return fetchWithAuth(`/api/cases/${caseId}/audit`, { method: 'GET' })

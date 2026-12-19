@@ -217,3 +217,54 @@ def test_the_report_downloads_as_a_word_file(client, db_session):
         client.get(f"/api/cases/{case['id']}/report", headers=stranger).status_code
         == 403
     )
+
+
+def test_hypotheses_are_listed_and_reviewed(client, db_session):
+    from osiris_core import Kind, Store
+
+    headers, url = _seed(db_session)
+    case = client.post(url, json=PAYLOAD, headers=headers).json()
+    store = Store(session=db_session)
+    src = store.add_source(case["id"], "https://example.org/reg", publisher="GLEIF")
+    hyp = store.assert_(
+        case["id"],
+        "organization:Alfa",
+        "Organization",
+        "rel:POSSIBLY_SAME_AS",
+        "organization:Alfa S.p.A.",
+        source_id=src.id,
+        kind=Kind.HYPOTHESIS,
+    )
+    base = f"/api/cases/{case['id']}/hypotheses"
+    viewer, _ = _seed(db_session)
+
+    listed = client.get(base, params={"pending_only": True}, headers=headers).json()
+    assert [(h["value"], h["source_publisher"]) for h in listed] == [
+        ("organization:Alfa S.p.A.", "GLEIF")
+    ]
+    assert client.get(url, headers=headers).json()["n_pending"] == 1
+    assert (
+        client.post(
+            f"{base}/{hyp.id}/review", json={"confirmed": True}, headers=viewer
+        ).status_code
+        == 403
+    )
+
+    done = client.post(
+        f"{base}/{hyp.id}/review",
+        json={"confirmed": True, "note": "stesso LEI"},
+        headers=headers,
+    )
+    assert done.status_code == 200 and done.json()["review"] == "confirmed"
+    again = client.post(
+        f"{base}/{hyp.id}/review", json={"confirmed": False}, headers=headers
+    )
+    assert again.status_code == 422
+    assert client.get(base, params={"pending_only": True}, headers=headers).json() == []
+    assert client.get(url, headers=headers).json()["n_pending"] == 0
+    history = client.get(
+        f"/api/cases/{case['id']}/assertions",
+        params={"entity_id": "organization:Alfa"},
+        headers=headers,
+    ).json()
+    assert ("rel:SAME_AS", "inference") in [(h["prop"], h["kind"]) for h in history]

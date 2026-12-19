@@ -55,6 +55,7 @@ class CaseRead(BaseModel):
     n_assertions: int = 0
     n_entities: int = 0
     n_sources: int = 0
+    n_pending: int = 0
 
 
 class AssertionRead(BaseModel):
@@ -73,6 +74,14 @@ class AssertionRead(BaseModel):
     source_id: Optional[str]
     source_url: Optional[str] = None
     source_publisher: Optional[str] = None
+    note: str = ""
+    review: Optional[str] = None
+    review_note: str = ""
+
+
+class ReviewBody(BaseModel):
+    confirmed: bool
+    note: str = ""
 
 
 class AuditRead(BaseModel):
@@ -196,15 +205,53 @@ def get_assertions(
 ):
     """Storico di un'entità: ogni asserzione con la fonte che la sostiene."""
     _owned_case(db, store, current_user, case_id, "read")
-    out = []
-    for a in store.history(case_id, entity_id):
-        row = AssertionRead.model_validate(a)
-        row.kind = a.kind.value
-        if a.source is not None:
-            row.source_url = a.source.url
-            row.source_publisher = a.source.publisher
-        out.append(row)
-    return out
+    return [_assertion(a) for a in store.history(case_id, entity_id)]
+
+
+def _assertion(a) -> AssertionRead:
+    row = AssertionRead.model_validate(a)
+    row.kind = a.kind.value
+    if a.source is not None:
+        row.source_url = a.source.url
+        row.source_publisher = a.source.publisher
+    return row
+
+
+@router.get("/{case_id}/hypotheses", response_model=List[AssertionRead])
+def get_hypotheses(
+    case_id: str,
+    pending_only: bool = False,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    """Le ipotesi del caso: legami proposti da una ricerca, in attesa di vaglio."""
+    _owned_case(db, store, current_user, case_id, "read")
+    return [_assertion(a) for a in store.hypotheses(case_id, pending_only)]
+
+
+@router.post(
+    "/{case_id}/hypotheses/{assertion_id}/review", response_model=AssertionRead
+)
+def review_hypothesis(
+    case_id: str,
+    assertion_id: str,
+    body: ReviewBody,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    """Chi indaga conferma o scarta un'ipotesi; l'esito va a registro."""
+    _owned_case(db, store, current_user, case_id, "update")
+    try:
+        reviewed = store.review_hypothesis(
+            case_id, assertion_id, body.confirmed, body.note
+        )
+    except CaseNotCollectable as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except OsirisError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    return _assertion(reviewed)
 
 
 class IngestRead(BaseModel):

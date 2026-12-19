@@ -120,6 +120,12 @@ class Assertion(Base):
         DateTime(timezone=True), default=utcnow
     )
     note: Mapped[str] = mapped_column(Text, default="")
+    # Vaglio di un'ipotesi da parte di chi indaga: "confirmed" o "rejected".
+    review: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    review_note: Mapped[str] = mapped_column(Text, default="")
+    reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     case: Mapped[Case] = relationship(back_populates="assertions")
     source: Mapped[Source | None] = relationship()

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { Hypotheses } from './hypotheses'
 import { caseService, type AuditEntry, type CaseCreate } from '@/api/case-service'
 
 const MIN_PURPOSE = 20
@@ -45,6 +46,10 @@ function describe(entry: AuditEntry): { what: string; detail: string } {
       return { what: 'Dati cancellati', detail: '' }
     case 'query':
       return { what: 'Interrogazione', detail: `${entry.module} su ${entry.target}` }
+    case 'confirm_hypothesis':
+      return { what: 'Ipotesi confermata', detail: entry.target }
+    case 'reject_hypothesis':
+      return { what: 'Ipotesi scartata', detail: entry.target }
     case 'add_source': {
       const enricher = entry.target.match(/^osiris:enricher\/([^?]+)/)
       return { what: 'Raccolta registrata', detail: enricher ? enricher[1] : entry.target }
@@ -275,6 +280,11 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
           </span>
         </div>
       )}
+      <Hypotheses
+        caseId={current.id}
+        investigationId={investigationId}
+        canReview={canEdit && current.collectable}
+      />
       {showAudit && (
         <ul className="mt-4 max-h-64 space-y-1 overflow-auto border-t pt-3 text-xs">
           {(audit ?? []).map((entry) => {

@@ -198,3 +198,56 @@ def test_store_can_ride_on_a_caller_session(tmp_path):
     assert store.verify_audit()
     with pytest.raises(OsirisError):
         Store()
+
+
+def test_a_hypothesis_is_confirmed_or_rejected_once(store, case):
+    src = store.add_source(case.id, "https://example.org/reg", b"r")
+    same = store.assert_(
+        case.id,
+        "organization:Alfa",
+        "Organization",
+        "rel:POSSIBLY_SAME_AS",
+        "organization:Alfa S.p.A.",
+        source_id=src.id,
+        kind=Kind.HYPOTHESIS,
+    )
+    other = store.assert_(
+        case.id,
+        "organization:Alfa",
+        "Organization",
+        "rel:TENDERED_IN",
+        "tender:1-2025",
+        source_id=src.id,
+        kind=Kind.HYPOTHESIS,
+    )
+    fact = store.assert_(
+        case.id, "organization:Alfa", "Organization", "name", "Alfa", source_id=src.id
+    )
+    assert store.stats(case.id)["pending"] == 2
+
+    store.review_hypothesis(case.id, same.id, confirmed=True, note="stesso LEI")
+    store.review_hypothesis(case.id, other.id, confirmed=False, note="omonimia")
+
+    assert store.stats(case.id)["pending"] == 0
+    assert store.hypotheses(case.id, pending_only=True) == []
+    reviewed = {h.id: h for h in store.hypotheses(case.id)}
+    assert reviewed[same.id].review == "confirmed"
+    assert reviewed[other.id].review == "rejected"
+    assert reviewed[other.id].review_note == "omonimia"
+    inferences = [
+        a
+        for a in store.history(case.id, "organization:Alfa")
+        if a.kind is Kind.INFERENCE
+    ]
+    assert [(a.prop, a.value, a.derived_from) for a in inferences] == [
+        ("rel:SAME_AS", "organization:Alfa S.p.A.", [same.id])
+    ]
+    assert inferences[0].confidence == 0.9
+    actions = [e.action for e in store.audit(case.id)]
+    assert actions[-2:] == ["confirm_hypothesis", "reject_hypothesis"]
+    for target in (same.id, fact.id, "missing"):
+        with pytest.raises(OsirisError):
+            store.review_hypothesis(case.id, target, confirmed=True)
+    store.close_case(case.id)
+    with pytest.raises(CaseNotCollectable):
+        store.review_hypothesis(case.id, other.id, confirmed=True)

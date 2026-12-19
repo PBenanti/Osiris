@@ -384,6 +384,69 @@ class Store:
             s.flush()
             return a
 
+    def hypotheses(self, case_id: str, pending_only: bool = False) -> list[Assertion]:
+        with self._read() as s:
+            q = select(Assertion).where(
+                Assertion.case_id == case_id, Assertion.kind == Kind.HYPOTHESIS
+            )
+            if pending_only:
+                q = q.where(Assertion.review.is_(None))
+            return list(s.scalars(q.order_by(Assertion.collected_at, Assertion.id)))
+
+    def review_hypothesis(
+        self,
+        case_id: str,
+        assertion_id: str,
+        confirmed: bool,
+        note: str = "",
+        confidence: float = 0.9,
+    ) -> Assertion:
+        """Chi indaga conferma o scarta un'ipotesi.
+
+        L'ipotesi resta nello storico con il suo esito. Se confermata, ne nasce
+        un'inferenza che la cita come premessa: è un giudizio di chi indaga,
+        non un dato letto in una fonte, e come tale compare nel rapporto.
+        """
+        if not 0.0 <= confidence <= 1.0:
+            raise OsirisError("La confidenza va da 0 a 1.")
+        with self._tx() as s:
+            self._collectable(s, case_id)
+            hyp = s.get(Assertion, assertion_id)
+            if hyp is None or hyp.case_id != case_id or hyp.kind is not Kind.HYPOTHESIS:
+                raise OsirisError("Ipotesi non trovata in questo caso.")
+            if hyp.review is not None:
+                raise OsirisError("Questa ipotesi è già stata vagliata.")
+            hyp.review = "confirmed" if confirmed else "rejected"
+            hyp.review_note = note.strip()
+            hyp.reviewed_at = utcnow()
+            if confirmed:
+                prop = "rel:SAME_AS" if hyp.prop == "rel:POSSIBLY_SAME_AS" else hyp.prop
+                s.add(
+                    Assertion(
+                        case_id=case_id,
+                        entity_id=hyp.entity_id,
+                        schema=hyp.schema,
+                        prop=prop,
+                        value=hyp.value,
+                        kind=Kind.INFERENCE,
+                        derived_from=[hyp.id],
+                        confidence=confidence,
+                        note=(
+                            "confermata da chi indaga"
+                            + (f": {note.strip()}" if note.strip() else "")
+                        ),
+                    )
+                )
+            self._log(
+                s,
+                "core",
+                "confirm_hypothesis" if confirmed else "reject_hypothesis",
+                f"{hyp.entity_id} {hyp.prop} {hyp.value}",
+                case_id,
+            )
+            s.flush()
+            return hyp
+
     def sources(self, case_id: str) -> list[Source]:
         with self._read() as s:
             return list(
@@ -417,6 +480,13 @@ class Store:
                     )
                 ),
                 "sources": count(Source.id),
+                "pending": s.scalar(
+                    select(func.count(Assertion.id)).where(
+                        Assertion.case_id == case_id,
+                        Assertion.kind == Kind.HYPOTHESIS,
+                        Assertion.review.is_(None),
+                    )
+                ),
             }
 
     def history(self, case_id: str, entity_id: str) -> list[Assertion]:

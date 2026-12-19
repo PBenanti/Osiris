@@ -150,6 +150,25 @@ del nodo.
 Da ricordare: le controllanti di GLEIF sono quelle del **consolidamento
 contabile** dichiarate dall'entità stessa, non la titolarità effettiva.
 
+## Vaglio delle ipotesi
+
+Le ricerche per nome (LEI, liste di sanzioni, appalti) e l'ingestione non
+decidono se due cose sono la stessa: propongono un legame come ipotesi. Nel
+riquadro del caso, «Ipotesi da vagliare» le elenca con la fonte che le ha
+proposte; chi indaga le conferma o le scarta, con un motivo facoltativo.
+
+- L'ipotesi resta nello storico con il suo esito.
+- Una conferma genera un'inferenza che cita l'ipotesi come premessa
+  (`POSSIBLY_SAME_AS` diventa `SAME_AS`), con confidenza 0,9: è un giudizio di
+  chi indaga, e come tale compare nel rapporto.
+- Ogni esito va a registro.
+- Il vaglio richiede un caso aperto.
+
+Il grafo non cambia con il vaglio: l'arco proposto resta com'è. L'esito si
+legge nel riquadro del caso, nella scheda «Fonti» e nel rapporto.
+
+API: `GET /api/cases/{id}/hypotheses`, `POST /api/cases/{id}/hypotheses/{assertion_id}/review`.
+
 ## Documenti
 
 Dal riquadro del caso, «Carica un documento» accetta PDF, DOCX, TXT, MD e HTML
@@ -181,8 +200,9 @@ in nota a piè di pagina la fonte da cui proviene, con data di consultazione,
 affidabilità e impronta della copia archiviata. Inferenze e ipotesi sono
 marcate come tali. API: `GET /api/cases/{id}/report`.
 
-Il rapporto è un'esposizione ordinata dei dati, non un testo argomentato: le
-proprietà compaiono con i loro nomi tecnici.
+Il rapporto è un'esposizione ordinata dei dati, non un testo argomentato.
+Proprietà e relazioni note compaiono in italiano; quelle non ancora tradotte
+restano con il nome tecnico.
 
 ## Test
 
