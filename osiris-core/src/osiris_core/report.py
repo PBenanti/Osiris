@@ -35,6 +35,7 @@ SCHEMA_TITLE = {
 PROP = {
     "name": "denominazione",
     "lei": "LEI",
+    "tax_code": "codice fiscale",
     "jurisdiction": "giurisdizione",
     "country": "paese",
     "legal_form": "forma giuridica",
@@ -97,6 +98,7 @@ REL = {
     "HAS_ULTIMATE_PARENT": "controllante ultima",
     "TENDERED_IN": "offerente in",
     "BUYER_IN": "stazione appaltante in",
+    "AWARDED": "aggiudicataria di",
     "HAS_SUBDOMAIN": "sottodominio",
     "REGISTERED_THROUGH": "registrato tramite",
 }

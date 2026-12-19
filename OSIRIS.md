@@ -150,6 +150,38 @@ del nodo.
 Da ricordare: le controllanti di GLEIF sono quelle del **consolidamento
 contabile** dichiarate dall'entità stessa, non la titolarità effettiva.
 
+### Appalti italiani (ANAC)
+
+ANAC non offre un'interrogazione per impresa: pubblica archivi mensili della
+Banca dati nazionale dei contratti pubblici, in licenza CC BY-SA 4.0. Osiris ne
+carica due nel database locale e li interroga lì.
+
+1. Scaricare dal [portale dei dati aperti di ANAC](https://dati.anticorruzione.it/opendata)
+   i file completi `aggiudicatari_csv.zip` (dataset «Aggiudicatari») e
+   `aggiudicazioni_csv.zip` (dataset «aggiudicazioni»). Sono alcune centinaia
+   di megabyte l'uno. Il portale rifiuta gli scarichi automatici, quindi vanno
+   presi dal browser.
+2. Metterli nella cartella `anac-data/` del repository.
+3. Caricarli:
+
+       docker compose -f docker-compose.dev.yml exec api python -m flowsint_core.core.anac import /data/anac/aggiudicatari_csv.zip
+       docker compose -f docker-compose.dev.yml exec api python -m flowsint_core.core.anac import /data/anac/aggiudicazioni_csv.zip
+       docker compose -f docker-compose.dev.yml exec api python -m flowsint_core.core.anac status
+
+Un file completo sostituisce i dati del suo tipo. I file di aggiornamento
+mensile (nome che inizia con la data, come `20260901-aggiudicatari_csv.zip`)
+sostituiscono solo i CIG che contengono. Il tracciato viene letto
+dall'intestazione del file: se ANAC lo cambia, l'importazione si ferma ed
+elenca le colonne trovate.
+
+L'arricchitore `org_to_italian_awards` restituisce fino a 200 aggiudicazioni
+come nodi **Tender** (CIG, data, importo, esito, ruolo nell'aggiudicazione),
+legati da `AWARDED`. Cerca per codice fiscale se il nodo ha la proprietà
+`tax_code`, altrimenti per nome: il legame è un fatto se il nome coincide a
+meno della grafia della forma giuridica (S.p.A., SPA, SpA), un'ipotesi se solo
+comincia allo stesso modo. Oggetto della gara e stazione appaltante non ci
+sono: stanno negli archivi CIG mensili, molto più pesanti, non ancora caricati.
+
 ## Modulo 2: infrastruttura
 
 Tre arricchitori sui domini, su servizi pubblici e senza chiave, che archiviano

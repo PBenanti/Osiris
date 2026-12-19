@@ -77,6 +77,12 @@ class Organization(FlowsintType):
         title="Ultimate Parent Exception",
     )
 
+    tax_code: Optional[str] = Field(
+        None,
+        description="National tax identifier (in Italy: codice fiscale or partita IVA)",
+        title="Tax Code",
+    )
+
     # Osiris: presenza in liste di sanzioni e di rischio (OpenSanctions)
     opensanctions_id: Optional[str] = Field(
         None, description="Entity identifier in OpenSanctions", title="OpenSanctions ID"

@@ -10,6 +10,7 @@ load_dotenv()
 
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 
+from flowsint_core.core.anac import metadata as anac_metadata
 from flowsint_core.core.models import *
 from osiris_core.models import Base as OsirisBase
 
@@ -24,7 +25,7 @@ config.set_main_option("sqlalchemy.url", database_url)
 
 # Base comes from the `import *` above (models.py isn't py.typed, so mypy
 # can't see it) — same standard Alembic autogenerate pattern noted there.
-target_metadata = [Base.metadata, OsirisBase.metadata]  # type: ignore[name-defined]
+target_metadata = [Base.metadata, OsirisBase.metadata, anac_metadata]  # type: ignore[name-defined]
 
 
 def run_migrations_offline() -> None:

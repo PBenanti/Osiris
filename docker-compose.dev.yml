@@ -75,6 +75,7 @@ services:
       - ./flowsint-core:/app/flowsint-core
       - ./osiris-core:/app/osiris-core
       - osiris_archive_dev:/data/osiris-archive
+      - ./anac-data:/data/anac
       - ./flowsint-types:/app/flowsint-types
       - ./flowsint-enrichers:/app/flowsint-enrichers
       - /var/run/docker.sock:/var/run/docker.sock:ro

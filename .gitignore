@@ -181,3 +181,5 @@ cython_debug/
 .claude/skills/*
 !.claude/skills/flowsint-enricher-builder/
 osiris-archive/
+anac-data/*
+!anac-data/.gitkeep
