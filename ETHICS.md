@@ -1,54 +1,74 @@
-# Ethics and Usage Principles
+# Principi d'uso
 
-## License
+Osiris è uno strumento d'indagine su fonti aperte. Questi principi dicono a
+che cosa serve, che cosa esclude e come le due cose sono garantite dal
+software, oltre che dichiarate.
 
-Flowsint is distributed under the **Apache License 2.0** (effective January 25, 2026).
+## A che cosa serve
 
-Code contributed prior to January 25, 2026 was originally licensed under AGPL-3.0
-and has been relicensed to Apache 2.0 with the written consent of all contributors.
+A verificare e documentare fatti su organizzazioni, infrastruttura digitale,
+documenti e reti informative: chi controlla una società, chi la amministra,
+quali appalti ha ottenuto, che cosa c'è dietro un dominio, che cosa dice un
+documento e da dove viene.
 
-## Ethical Foundation
+## Che cosa esclude
 
-The development and use of Flowsint are guided by the principles of the [Hippocratic License](https://firstdonoharm.dev/):
+Osiris non costruisce profili di persone private. Sono fuori dal perimetro:
 
-> **The software must not be used in ways that violate fundamental human rights.**
+- indirizzi di residenza, recapiti e account personali;
+- familiari e relazioni private di chi non ricopre a sua volta una carica;
+- salute, orientamento, convinzioni, vita privata;
+- credenziali, dati provenienti da violazioni, tracce social incrociate;
+- la localizzazione di una persona. La geolocalizzazione serve solo a
+  verificare il luogo di un evento o di un materiale pubblicato.
 
-## Ethical Commitment
+Una persona fisica entra in un caso solo per la carica che ricopre presso un
+ente indagato: amministratore, titolare effettivo dichiarato, eletto,
+firmatario, autore. Di lei si registrano nome, ruolo e periodo.
 
-By using or contributing to Flowsint, all individuals and organizations are expected to:
+L'uso personale dello strumento non cambia questo perimetro.
 
-* Respect and uphold universal human rights
-* Use the software responsibly, transparently, and ethically
-* Refrain from any activity that harms human dignity or privacy
-* Promote constructive, verifiable, and socially beneficial use of technology
+## Come il software lo garantisce
 
-## Lawful and Responsible Use
+| Principio | Meccanismo |
+| --- | --- |
+| Finalità dichiarata | nessun modulo parte senza un caso aperto, con finalità e scadenza |
+| Limitazione della conservazione | a scadenza dati, fonti e copie vengono cancellati |
+| Tracciabilità | ogni interrogazione va in un registro concatenato per hash |
+| Esattezza | ogni fatto ha una fonte archiviata; fatti, inferenze e ipotesi restano distinti |
+| Nessuna identificazione automatica | una somiglianza di nome è un'ipotesi da vagliare, mai un fatto |
+| Minimizzazione | i tipi per le persone non hanno campi anagrafici; i dati personali esposti dalle fonti non vengono letti |
+| Riservatezza | l'assistente gira su un modello locale; le chiavi non entrano nelle copie archiviate |
 
-Flowsint is designed **strictly for lawful, ethical investigation and research purposes**.
-It was created to assist:
+I moduli di Flowsint che cercavano username, account social, numeri di
+telefono, credenziali e dati da violazioni sono stati rimossi.
 
-* Cybersecurity researchers and analysts
-* Journalists and OSINT investigators
-* Law enforcement or fraud investigation teams
-* Organizations conducting internal threat intelligence or digital risk analysis
+## Come si interrogano le fonti
 
-### Prohibited Uses
+Solo attraverso interfacce ufficiali e programmi per ricercatori, nel rispetto
+delle condizioni e delle licenze dei dati. Se un servizio rifiuta l'accesso
+automatico, il blocco non viene aggirato. I moduli che agiscono su sistemi
+altrui in modo attivo (scansione delle porte) vanno usati solo dove si ha
+titolo.
 
-Flowsint **must not be used** for:
+## Usi vietati
 
-* Unauthorized intrusion, surveillance, or data collection
-* Harassment, doxxing, blackmail, or targeting of individuals
-* Political manipulation, disinformation, or privacy violations
-* Any activity that contravenes international human rights standards
+Osiris non deve essere usato per sorvegliare, molestare, esporre o ricattare
+persone, per accedere senza autorizzazione a sistemi o dati, per
+disinformazione, o per qualunque attività contraria ai diritti fondamentali.
+L'elenco non è esaustivo.
 
-These examples are **non-exhaustive** and may evolve according to ethical and legal norms.
+## Responsabilità
 
-## Reporting Misuse
+Chi usa Osiris risponde dell'uso che ne fa e del rispetto delle leggi
+applicabili, a partire dalla normativa sulla protezione dei dati personali.
+Un'indagine che tocca dati personali richiede una base giuridica che lo
+strumento non fornisce.
 
-If you become aware of any use that contradicts these principles, please report it to:
-📧 **[contact@flowsint.io](mailto:contact@flowsint.io)**
+## Origine
 
-## Responsibility Statement
-
-The developers and maintainers of Flowsint are committed to upholding these ethical principles throughout the project’s life cycle.
-However, in accordance with the Apache License 2.0, **Flowsint is provided "as is," without warranty**, and its authors **cannot be held liable for misuse or unlawful activity conducted by third parties**.
+Osiris deriva da Flowsint, i cui principi d'uso richiamano la
+[Hippocratic License](https://firstdonoharm.dev/): il software non deve essere
+usato in modi che violano i diritti umani fondamentali. Osiris li mantiene e
+li restringe come descritto sopra. Il codice è distribuito con licenza
+Apache 2.0, «così com'è» e senza garanzie.

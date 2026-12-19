@@ -1,6 +1,70 @@
-# Changelog
+# Registro delle modifiche
 
-All notable changes to Flowsint will be documented in this file.
+Osiris deriva da Flowsint 1.2.14 (commit `351dffa`, 12 dicembre 2026). La prima
+parte elenca le modifiche di Osiris; la seconda conserva il registro di
+Flowsint fino a quel punto.
+
+## Osiris
+
+### Non rilasciato (dicembre 2026)
+
+#### Nucleo
+
+- Casi con finalità dichiarata e data di conservazione; al più uno per indagine.
+- Blocco della raccolta: moduli e flussi sono rifiutati (HTTP 409) senza un
+  caso aperto e non scaduto.
+- Fonti archiviate per impronta SHA-256, con grado di affidabilità A–F.
+- Asserzioni distinte in fatti, inferenze e ipotesi, senza sovrascrittura.
+- Registro delle interrogazioni concatenato per hash.
+- Cancellazione giornaliera dei casi scaduti: grafo, asserzioni, fonti, copie.
+
+#### Funzioni del caso
+
+- Provenienza: ogni nodo e relazione prodotti da un modulo diventano
+  asserzioni con fonte; scheda «Fonti» nel pannello del nodo.
+- Vaglio delle ipotesi, riflesso sul grafo.
+- Ingestione di documenti (PDF, DOCX, TXT, MD, HTML) e lettura dei metadati
+  (anche XLSX, PPTX, immagini).
+- Cronologia del caso.
+- Ricerca nelle asserzioni e nelle copie archiviate.
+- Valutazione delle fonti.
+- Osservazioni: ricontrollo giornaliero di domini e nomi.
+- Assistente d'indagine su modello locale (Ollama), con rinvio obbligato alle
+  asserzioni.
+- Rapporto DOCX con le fonti in nota a piè di pagina.
+
+#### Moduli
+
+- Organizzazioni: `org_to_lei`, `org_to_parents`, `org_to_children` (GLEIF);
+  `org_to_sanctions` (OpenSanctions); `org_to_wikidata`; `org_to_news` (GDELT);
+  `org_to_registry`, `org_to_registry_officers` (Companies House,
+  OpenCorporates o entrambi, a scelta).
+- Appalti: `org_to_tenders` (TED); `org_to_italian_awards` (archivi ANAC
+  caricati in locale).
+- Infrastruttura: `domain_to_registration` (RDAP), `domain_to_certificates`
+  (crt.sh), `domain_to_archive` (Wayback Machine).
+- Cariche: `org_to_officers`, `officeholder_to_offices` (Wikidata), con il
+  periodo di ciascuna carica.
+- Tipi nuovi: `Tender`, `Officeholder`, `PublicOffice`.
+
+#### Rimosso
+
+- Moduli su individui, telefoni, account social e username.
+- Moduli su violazioni e credenziali (Dehashed, HudsonRock, HIBP), Gravatar,
+  ricerca di username da indirizzo di posta.
+- Dipendenze `sherlock-project` e `maigret`.
+
+#### Distribuzione
+
+- Script di avvio `osiris.ps1` (Windows) e `osiris.sh` (Linux, macOS,
+  Codespaces), con generazione dei segreti.
+- Ambiente GitHub Codespaces.
+- Servizio `ollama` nel compose.
+- Marchio, logo e testi dell'interfaccia.
+- Documentazione: guida rapida, manuale d'uso, riferimento tecnico, principi
+  d'uso.
+
+## Flowsint (registro d'origine)
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).

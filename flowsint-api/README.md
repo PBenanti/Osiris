@@ -1,18 +1,32 @@
 # flowsint-api
 
-## Installation
+L'API di Osiris (FastAPI) e le migrazioni del database (Alembic). Il nome del
+pacchetto è quello del progetto d'origine, Flowsint.
 
-1. Install Python dependencies:
-2. 
+Le rotte proprie di Osiris sono in `app/api/routes/cases.py`, sotto
+`/api/cases`: casi, registro, asserzioni, ipotesi, documenti, fonti, ricerca,
+cronologia, osservazioni, assistente, rapporto. Le rotte di lancio di moduli e
+flussi rifiutano la richiesta (HTTP 409) se l'indagine non ha un caso aperto.
+
+## Avvio
+
+Di norma l'API parte con il resto dei servizi (`./osiris.sh`). Da sola:
+
 ```bash
 uv sync
+uv run uvicorn app.main:app --host 0.0.0.0 --port 5001 --reload
 ```
 
-## Run
+## Migrazioni
 
 ```bash
-# dev
-uv run uvicorn app.main:app --host 0.0.0.0 --port 5001 --reload
-# prod
-uv run uvicorn app.main:app --host 0.0.0.0 --port 5001
+uv run alembic upgrade head
+```
+
+Le migrazioni di Osiris sono quelle con prefisso `0519`.
+
+## Prove
+
+```bash
+uv run pytest
 ```

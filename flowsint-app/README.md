@@ -1,40 +1,39 @@
 # flowsint-app
 
-The folder for the flowsint client, a web application built with Vite and React. The main libraries used are:
+L'interfaccia di Osiris: applicazione web in React e Vite. Il nome del
+pacchetto è quello del progetto d'origine, Flowsint.
 
-- TanstackQuery
-- TanstackRouter
-- XYflow
-- react-force-graph
+Librerie principali: TanStack Query, TanStack Router, XYFlow,
+react-force-graph.
 
-## Project setup
+Le parti proprie di Osiris:
 
-### Install
+| File | Contenuto |
+| --- | --- |
+| `src/api/case-service.ts` | chiamate a `/api/cases` |
+| `src/components/dashboard/investigation/case-section.tsx` | riquadro del caso e registro |
+| `src/components/dashboard/investigation/hypotheses.tsx` | vaglio delle ipotesi |
+| `src/components/dashboard/investigation/case-tools.tsx` | fonti, ricerca, osservazioni, assistente |
+| `src/components/sketches/details-panel/provenance.tsx` | scheda «Fonti» del nodo |
+| `public/logo.svg`, `public/logo-wordmark.svg` | marchio |
 
-```bash
-$ npm install
-```
+## Sviluppo
 
-### Development
-
-```bash
-$ npm run dev
-```
-
-This will start the development server at http://localhost:5173
-
-### Build
+Di norma l'interfaccia parte con il resto dei servizi (`./osiris.sh`) su
+http://localhost:5173. Da sola:
 
 ```bash
-$ npm run build
+yarn install
+yarn dev
 ```
 
-This will create a production build in the `dist` folder.
-
-### Preview
+## Controlli
 
 ```bash
-$ npm run start
+yarn typecheck
+npx vitest run
+yarn build
 ```
 
-This will start the production build locally.
+Il controllo dei tipi riporta errori ereditati da Flowsint; nessuno nei file
+elencati sopra.

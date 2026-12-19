@@ -2,7 +2,7 @@
   "name": "flowsint",
   "version": "1.0.0",
   "license": "Apache-2.0",
-  "description": "Graph analysis and intelligence platform",
+  "description": "Osiris: personal open-source investigation platform (fork of Flowsint)",
   "private": true,
   "type": "module",
   "scripts": {

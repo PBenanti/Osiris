@@ -1,73 +1,99 @@
 ---
-title: "Syllabus"
-description: "Syllabus, just to make sure we speak the same language. Those definitions apply in the context of Flowsint platform."
+title: "Glossario"
+description: "I termini usati in Osiris."
 category: "Overview"
 order: 2
-author: "Flowsint Team"
-tags: ["documentation", "overview",  "syllabus"]
-version: "1.2.8"
-last_updated_at: "2026-05-15"
+author: "Osiris"
+tags: ["documentation", "overview", "syllabus"]
+version: "0.1.0"
+last_updated_at: "2026-12-19"
 ---
 
 ### OSINT
 
-      Open Source Intelligence consists of collecting, analyzing, and exploiting **freely** and **openly** available information from search engines, images, social networks, public archives, etc.
+Open Source Intelligence: raccolta e analisi di informazioni liberamente e
+apertamente disponibili (registri pubblici, archivi, gazzette, siti, stampa).
 
-### Investigation
+### Indagine
 
-    A structured process aimed at collecting, correlating, and analyzing information from different sources and enrichers, in order to answer a question or solve a problem. An investigation can be **exploratory** (discovering unknown elements) or **targeted** (validating a hypothesis). An investigation can contain multiple **sketches** (each representing a different view or stage of the analysis) and one or more **analyses**.
+Il contenitore del lavoro. Un'indagine contiene uno o più **sketch**, i
+documenti caricati e al più un **caso**.
+
+### Caso
+
+La dichiarazione che autorizza la raccolta: **finalità**, **perimetro** e
+**data di conservazione**. Senza un caso aperto nessun modulo parte. Alla
+scadenza i dati del caso vengono cancellati; resta il registro.
 
 ### Sketch
 
-    Visual result produced by executing one or more enrichers on one or more entities. A sketch represents the current state of the graph derived from collected data at a given moment in the investigation. Multiple sketches can exist for the same investigation to capture different perspectives or stages.
+La tavola su cui compare il grafo: lo stato dei dati raccolti in un certo
+momento dell'indagine.
 
-### Analysis
+### Entità
 
-    Set of processing, interpretations, and verifications performed on data collected during the investigation. Analyses aim to identify trends, confirm or refute hypotheses, and produce actionable conclusions. They can be **quantitative** (measurements, statistics) or **qualitative** (contextual assessments, behavioral patterns).
+Un oggetto identificabile su cui i moduli lavorano: organizzazione, dominio,
+indirizzo IP, sito, avviso di gara, titolare di carica. Nel grafo è un
+**nodo** (vedere [Graph format](/docs/developers/graph-format)).
 
-### Enricher
+### Relazione
 
-    An **enricher** is an operation that, from an input element **A** (*source entity*), allows obtaining one or more elements **B** (*target entities*) by applying a search or correlation method called a **pivot**.
+Un legame con un nome tra due entità, da un nodo d'origine a un nodo
+d'arrivo. Nel grafo è un **arco**.
 
-    > Example:
-    >
-    >
-    > A = `my.domain.com` (*domain name*)
-    >
-    > p = "DNS resolution" (*pivot*)
-    >
-    > B = `12.23.34.45` (*IP address*).
-    >
+> `my.domain.com` → `RESOLVES_TO` → `12.23.34.45`
+
+### Modulo (enricher)
+
+Un'operazione che, da un'entità **A**, ne ricava una o più **B** applicando un
+metodo di ricerca detto **pivot**. Nel codice e nei menu si chiama *enricher*.
+
+> A = `my.domain.com`, pivot = risoluzione DNS, B = `12.23.34.45`
+
 ### Pivot
 
-    A **pivot** is the method or technical process used to derive **B** from **A**. The pivot defines **how** the enricher obtains its result (e.g., DNS resolution, WHOIS lookup, API query, etc.).
+Il metodo con cui un modulo ottiene il risultato: risoluzione DNS,
+interrogazione RDAP, chiamata a un registro.
 
-    > Examples of pivots:
-    >
-    > DNS Resolution → domain → IP
-    > WHOIS Lookup → IP → owner
-    > Reverse Image Search → image → web pages containing this image
+### Strumento (tool)
 
-### Tool
+Il programma o il servizio che realizza un pivot. Un modulo usa uno o più
+strumenti e ne trasforma la risposta in entità.
 
-    A tool generally refers to a script, program, or service providing a **pivot**, i.e., a means to retrieve or enricher information from an input element.
+### Flusso (flow)
 
-### Entity
+Una sequenza di moduli in cui l'uscita di uno è l'ingresso del successivo.
 
-    An identifiable object or element manipulated by enrichers (e.g., IP address, domain, email address, user identifier, file hash, etc.). An entity is always associated with a **Sketch**. In the graph, entities are represented as **nodes** (see [Graph format](/docs/developers/graph-format) for technical details).
+### Fonte
 
-### Relationship
+La copia archiviata di ciò che un servizio o un documento ha restituito,
+identificata dalla sua impronta SHA-256 e valutata su una scala di
+affidabilità da A a F.
 
-    Defines a link between two entities. This link is generally named (in uppercase) and can be unidirectional or bidirectional.
+### Asserzione
 
-    > Examples of relationships:
-    >
-    >
-    > A = `my.domain.com` → `RESOLVES_TO` → `12.23.34.45`
-    >
+Un singolo dato su un'entità, legato alla sua fonte. È di tre specie:
 
-    A relationship is always associated between a **source** node (*from*) and a **target** node (*to*). In the graph, relationships are represented as **edges** (see [Graph format](/docs/developers/graph-format) for technical details).
+- **fatto**: lo dice una fonte archiviata;
+- **inferenza**: lo deduce chi indaga da asserzioni che vengono citate;
+- **ipotesi**: una proposta da verificare.
 
-### Flow
+### Vaglio
 
-    The chaining of multiple enrichers, where the output of one becomes the input of the next, allowing to expand or deepen an investigation.
+L'atto con cui chi indaga conferma o scarta un'ipotesi. Una corrispondenza per
+nome nasce sempre come ipotesi.
+
+### Registro
+
+L'elenco di ciò che è stato fatto in un caso. Ogni voce è concatenata per hash
+alla precedente: una modifica successiva si rileva.
+
+### Osservazione
+
+Il ricontrollo giornaliero di un dominio o di un nome con un modulo scelto,
+per rilevare ciò che cambia.
+
+### Titolare di carica (Officeholder)
+
+L'unica forma in cui una persona fisica entra in un caso: nome, ruolo presso
+un ente, periodo.

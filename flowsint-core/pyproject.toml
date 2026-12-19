@@ -1,7 +1,7 @@
 [project]
 name = "flowsint-core"
 version = "1.2.11"
-description = "Core utilities and base classes for flowsint modules"
+description = "Core utilities and base classes for Osiris modules (fork of Flowsint)"
 authors = [{ name = "dextmorgn", email = "contact@flowsint.io" }]
 requires-python = ">=3.12,<4.0"
 dependencies = [

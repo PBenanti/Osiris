@@ -1,46 +1,61 @@
-# Osiris
+# Osiris: riferimento tecnico
 
 Piattaforma personale d'indagine su fonti aperte: organizzazioni, infrastruttura
 digitale, documenti e media, persone nel loro ruolo pubblico, reti informative.
-È un fork privato di [Flowsint](https://github.com/reconurge/flowsint) (Apache 2.0).
+È un fork privato di [Flowsint](https://github.com/reconurge/flowsint) (Apache 2.0),
+dal commit `351dffa` del 12 dicembre 2026.
 
-## Avvio su Windows
+Questo documento descrive architettura, nucleo, moduli e rotte API. Per l'uso:
+[guida rapida](docs/GUIDA.md) e [manuale](docs/MANUALE.md).
 
-Servono Docker Desktop (con WSL 2) e Git.
+## Architettura
 
-    git clone https://github.com/PBenanti/Osiris.git
-    cd Osiris
-    .\osiris.ps1
+| Servizio | Ruolo |
+| --- | --- |
+| `app` | interfaccia React (Vite), porta 5173 |
+| `api` | FastAPI, porta 5001; applica le migrazioni Alembic all'avvio |
+| `celery` | esegue i moduli; con `-B` lancia i lavori giornalieri |
+| `postgres` | utenti, indagini, casi, fonti, asserzioni, registro, archivi ANAC |
+| `neo4j` | grafi degli sketch |
+| `redis` | code ed eventi |
+| `ollama` | modello linguistico locale dell'assistente |
 
-Se PowerShell rifiuta lo script: `powershell -ExecutionPolicy Bypass -File .\osiris.ps1`.
-Il primo avvio costruisce le immagini e richiede alcuni minuti; poi l'interfaccia
-è su http://localhost:5173. Per fermare: `.\osiris.ps1 stop`.
+Pacchetti Python (workspace `uv`): `osiris-core` (casi, fonti, asserzioni,
+registro, rapporto), `flowsint-core` (orchestrazione, grafo, provenienza,
+documenti, ANAC, osservazioni, assistente), `flowsint-types`,
+`flowsint-enrichers`, `flowsint-api`. Interfaccia: `flowsint-app`.
 
-Lo script genera `.env` con segreti casuali al primo avvio. Il file non va
-caricato su GitHub (è già escluso).
+Lavori giornalieri del worker: `osiris-purge-expired` (cancellazione dei casi
+scaduti) e `osiris-run-watches` (ricontrollo delle osservazioni).
 
-## Avvio su GitHub Codespaces
+## Avvio
 
-Dalla pagina del repository: Code → Codespaces → Create codespace on main.
-L'ambiente chiede una macchina da 4 core e 16 GB e, a ogni avvio, lancia
-`./osiris.sh`, che genera `.env` e avvia i servizi. Quando sono pronti, la
-porta 5173 compare nella scheda Ports: da lì si apre l'interfaccia. La porta
-resta privata, legata all'account GitHub.
+    .\osiris.ps1          # Windows (Docker Desktop con WSL 2)
+    ./osiris.sh           # Linux, macOS, GitHub Codespaces
 
-In questa modalità l'interfaccia chiama `/api` sulla propria origine e il
-server di sviluppo inoltra le richieste al servizio `api`.
+Gli script generano `.env` con segreti casuali al primo avvio (il file è
+escluso da Git) e lanciano `docker compose -f docker-compose.dev.yml up -d --build`.
+Per fermare: lo stesso script con `stop`.
 
-Lo stesso script avvia Osiris su Linux e macOS: `./osiris.sh`, `./osiris.sh stop`.
+Su Codespaces il devcontainer (`universal:2`, 4 core, 16 GB) lancia
+`./osiris.sh` a ogni avvio. L'interfaccia chiama `/api` sulla propria origine
+e il server di sviluppo inoltra al servizio `api` (`VITE_API_URL` vuoto,
+`API_PROXY_TARGET`, `DEV_ALLOWED_HOSTS`). Si apre solo la porta 5173, privata.
 
 ## Che cosa cambia rispetto a Flowsint
 
-- **Tolti** gli arricchitori che cercano username e account social, operatori
+- **Tolti** i moduli che cercano username e account social, operatori
   telefonici, profili Gravatar, database di violazioni e credenziali, e quelli
-  centrati sull'individuo. Restano 33 arricchitori su domini, IP, ASN, siti,
-  WHOIS, organizzazioni e wallet.
-- **Aggiunto** `osiris-core`, il nucleo descritto sotto.
-- La documentazione in `docs/` e il `README.md` sono ancora quelli di Flowsint
-  e citano funzioni rimosse.
+  centrati sull'individuo, con le dipendenze `sherlock-project` e `maigret`.
+- **Aggiunto** `osiris-core` e, attorno a esso: blocco della raccolta senza
+  caso, provenienza, vaglio delle ipotesi, documenti, cronologia, ricerca,
+  valutazione delle fonti, osservazioni, assistente locale, rapporto DOCX.
+- **Aggiunti** 15 moduli su fonti pubbliche e registri (tabelle sotto). In
+  tutto i moduli sono 48, di cui 33 ereditati.
+- **Aggiunti** i tipi `Tender`, `Officeholder`, `PublicOffice`.
+- Marchio, logo e testi dell'interfaccia.
+
+L'elenco puntuale è in [NOTICE](NOTICE) e nel [registro delle modifiche](CHANGELOG.md).
 
 ## Il nucleo (`osiris-core`)
 
@@ -92,8 +107,9 @@ Limiti noti:
 - Per gli arricchitori ereditati da Flowsint la copia archiviata è ciò che
   l'arricchitore ha estratto, non la risposta grezza del servizio; quelli
   nuovi archiviano la risposta grezza.
-- Le fonti create così hanno affidabilità F (non valutata) e le asserzioni
-  confidenza 1: la valutazione va ancora introdotta.
+- Le fonti dei moduli ereditati nascono con affidabilità F (non valutata);
+  quelle dei moduli nuovi con il grado dichiarato dal modulo. Il grado si
+  cambia dal riquadro del caso.
 - Dopo la cancellazione a scadenza l'indagine resta, vuota, con il caso
   segnato come cancellato: per riprendere il lavoro serve una nuova indagine.
 - Un errore nella registrazione non ferma l'arricchitore: finisce nel log
@@ -410,13 +426,74 @@ vista.
 API: `POST /api/cases/{id}/assistant` restituisce un identificativo;
 `GET /api/cases/{id}/assistant/{task_id}` restituisce la risposta quando è pronta.
 
+## Scrivere un modulo con provenienza
+
+Oltre a quanto descritto in `docs/developers/`, un modulo di Osiris:
+
+    with self.evidence(reply.url, reply.raw, publisher="GLEIF",
+                       license="CC0 1.0", reliability=Reliability.B):
+        self.create_node(found)
+        self.create_relationship(org, found, "POSSIBLY_SAME_AS", hypothesis=True)
+        self.create_relationship(holder, org, "CHAIRS",
+                                 valid_from=start, valid_to=end)
+
+- `evidence(...)` archivia la risposta grezza e le attribuisce ciò che viene
+  creato nel blocco. L'indirizzo e il contenuto non devono contenere chiavi.
+- `hypothesis=True` registra la relazione come ipotesi da vagliare.
+- `valid_from` e `valid_to` registrano il periodo nell'asserzione.
+- Una corrispondenza per nome non è mai un fatto.
+- Di una persona si creano solo nodi `Officeholder`, legati a un ente da un
+  ruolo.
+
 ## Test
 
     uv sync --all-packages --all-groups
-    cd osiris-core && uv run pytest
+    for d in osiris-core flowsint-types flowsint-core flowsint-api flowsint-enrichers; do
+      (cd $d && uv run pytest -q)
+    done
+    uv run ruff check .
+    cd flowsint-app && yarn typecheck && yarn build
 
-## Prossimi passi
+Le prove non usano la rete: i servizi esterni sono sostituiti da risposte
+nella forma documentata. Tre prove ereditate di `flowsint-enrichers`
+richiedono rete e Redis e falliscono dove mancano. Il controllo dei tipi
+dell'interfaccia riporta 86 errori ereditati, nessuno nei file di Osiris.
 
-1. Valutazione di fonti e confidenza; copia della risposta grezza dei servizi interrogati.
-2. Sostituire i tipi di entità con lo schema FollowTheMoney e togliere i tipi residui fuori perimetro (Phone, Username, SocialAccount, Credential, Leak, Breach, CreditCard, BankAccount, Gravatar).
-3. Modulo 1: OpenCorporates, GLEIF, OpenSanctions, TED, ANAC.
+## Stato delle verifiche
+
+**Provato dal vero** (GitHub Codespaces, dicembre 2026): costruzione delle
+immagini, prima migrazione su PostgreSQL, avvio dei servizi, registrazione e
+accesso, riquadro del caso, rifiuto del lancio senza caso, lancio di
+`domain_to_dns` con caso aperto, registrazione di asserzioni e registro.
+
+**Provato solo con risposte simulate**:
+
+- migrazioni successive alla prima su PostgreSQL;
+- tutti i moduli su servizi esterni: GLEIF, OpenSanctions, TED, RDAP, crt.sh,
+  Wayback, Wikidata, GDELT, Companies House, OpenCorporates. Le forme di GLEIF,
+  OpenSanctions, TED, Companies House e OpenCorporates sono riscontrate sulla
+  documentazione; RDAP, crt.sh, Wayback, Wikidata e GDELT sono scritte a memoria;
+- importazione ANAC (i nomi veri delle colonne non sono verificati);
+- scheda «Fonti» del nodo, documenti, rapporto, cronologia, ricerca,
+  valutazione delle fonti, vaglio delle ipotesi sul grafo, osservazioni,
+  cancellazione a scadenza;
+- assistente con un modello vero;
+- `osiris.ps1` su Windows.
+
+## Limiti aperti
+
+- Schema FollowTheMoney non adottato (richiede la libreria nativa ICU).
+- Tipi ereditati fuori perimetro ancora nello schema: Individual, Phone,
+  Username, SocialAccount, Credential, Leak, Breach, CreditCard, BankAccount,
+  Gravatar. Nessun modulo li produce; si possono creare a mano.
+- Moduli ereditati che possono restituire dati di intestatari:
+  `domain_to_history`, `domain_to_whois_history`, `email_to_domains`.
+- Cariche degli eletti solo da Wikidata; mancano Camera, Senato, Parlamento
+  europeo.
+- Nessuna notifica per le osservazioni; nessun OCR; nessuna mappa per le
+  coordinate delle immagini.
+- Identificativi Wikidata (Q…) non risolti in nomi per paese, sede,
+  controllante.
+- Confidenza del vaglio fissa a 0,9.
+- Un caso cancellato lascia l'indagine inutilizzabile per un caso nuovo.
+- Companies House: solo i primi 100 titolari di una società.

@@ -1,51 +1,69 @@
-# Contributing
+# Contribuire
 
-Setup instructions live in the [README](./README.md#development-setup). This file covers what to run before committing.
+Osiris è un repository privato a uso personale. Queste note servono a chi vi
+mette mano, persona o assistente, perché le modifiche restino coerenti.
 
-## Before every commit
+## Regole di progetto
 
-Run the checks for whatever you touched, not just the file you think is affected. mypy and eslint both regularly surface issues in neighboring files once you touch something they import.
+1. **Perimetro.** Nessun modulo che cerchi recapiti, account, indirizzi,
+   credenziali o dati da violazioni. Una persona entra solo come
+   `Officeholder`, legata a un ente da un ruolo. Vedere [ETHICS.md](ETHICS.md).
+2. **Provenienza.** Un modulo nuovo archivia la risposta grezza con
+   `self.evidence(...)` e dichiara un grado di affidabilità.
+3. **Nomi.** Una corrispondenza per nome si registra con `hypothesis=True`.
+   Per attribuire dati ulteriori serve un identificativo.
+4. **Chiavi.** Si leggono dal Vault. Non compaiono mai negli indirizzi o nei
+   contenuti archiviati, né nel repository.
+5. **Fonti.** Solo interfacce ufficiali. Un blocco all'accesso automatico non
+   si aggira.
+6. **Onestà sulle verifiche.** Ciò che è provato solo con risposte simulate va
+   detto, nel messaggio di commit e in
+   [OSIRIS.md](OSIRIS.md#stato-delle-verifiche).
 
-### Python (`flowsint-core`, `flowsint-types`, `flowsint-enrichers`, `flowsint-api`)
+Come si scrive un modulo: [OSIRIS.md](OSIRIS.md#scrivere-un-modulo-con-provenienza)
+e `docs/developers/`.
 
-From the repo root:
+## Prima di ogni commit
 
-```bash
-make lint        # ruff format --check + ruff check (whole repo) + frontend prettier/eslint check
-make typecheck    # mypy, ratcheted to files this branch touches vs origin/main
-```
+Python, dalla radice:
 
-Then, for whichever package(s) you changed:
+    uv run ruff check --fix .
+    uv run ruff format .
+    for d in osiris-core flowsint-types flowsint-core flowsint-api flowsint-enrichers; do
+      (cd $d && uv run pytest -q)
+    done
 
-```bash
-cd <package> && uv run pytest -q
-```
+Le prove chiedono alcune variabili d'ambiente fittizie (`AUTH_SECRET`,
+`MASTER_VAULT_KEY_V1`, `DATABASE_URL`, `REDIS_URL`, `NEO4J_*`). Tre prove
+ereditate di `flowsint-enrichers` richiedono rete e Redis.
 
-`make lint-fix` applies ruff's safe autofixes, plus `yarn format`/`yarn lint` for the frontend, if `make lint` complains.
+Interfaccia, da `flowsint-app/`:
 
-### Frontend (`flowsint-app`)
+    yarn typecheck      # 86 errori ereditati: nessuno nuovo nei file toccati
+    npx vitest run
+    yarn build
 
-`make lint`/`make lint-fix` from the repo root already cover prettier + eslint for `flowsint-app`. The rest, from `flowsint-app/`:
+`make lint` e `make typecheck`, ereditati da Flowsint, restano utilizzabili.
 
-```bash
-npx tsc --noEmit                    # types
-npx vitest run                      # unit tests
-yarn build                          # full build
-```
+## Database
 
-## What the pre-commit hook does for you
+Ogni modifica ai modelli richiede una migrazione Alembic in
+`flowsint-api/alembic/versions/`, in coda all'ultima. Le tabelle di Osiris
+hanno il prefisso `osiris_` o `anac_`.
 
-`lint-staged` runs automatically on `git commit` and handles:
+## Documentazione
 
-- `**/*.py` → `ruff format` + `ruff check --fix`
-- `flowsint-app/**/*.{ts,tsx,js,jsx}` → `prettier --write`
+Una funzione nuova si documenta in tre posti: [manuale](docs/MANUALE.md) (come
+si usa), [OSIRIS.md](OSIRIS.md) (come è fatta, rotte, limiti),
+[CHANGELOG.md](CHANGELOG.md).
 
-It does **not** run mypy, eslint, or any test suite. Those are on you before pushing.
+## Stile dei commit
 
-## Why the ratchets
+Un cambiamento logico per commit. Il messaggio dice che cosa cambia e perché.
 
-`make typecheck` and the frontend eslint CI job only gate files your branch actually changed, not the whole repo. Both codebases have a real pre-existing backlog (mypy: workspace-wide cross-package imports aren't fully typed yet; eslint: ~100 pre-existing `no-explicit-any` warnings). Gating everything from day one would make every unrelated PR red. Touch a file, and it's expected to pass strict checks; untouched files stay as they are until someone gets to them.
+## Aggiornamenti da Flowsint
 
-## Commit style
-
-Atomic commits please. one logical change per commit, not a single "fix everything" dump. Write commit messages that explain *why*, not just what changed line-by-line.
+I nomi dei pacchetti `flowsint-*` restano quelli d'origine per poter integrare
+gli aggiornamenti a monte. Dopo un'integrazione: verificare che i moduli
+rimossi non siano rientrati e che ogni lancio passi ancora dal controllo del
+caso.

@@ -40,5 +40,17 @@ Changes made in this fork, starting 19 Dec 2026:
   carriers, Gravatar profiles, breach and credential databases, and the
   individual-centred enrichers, with their dependencies (sherlock, maigret).
 - Added the osiris-core package (cases, sourced assertions, source archive,
-  audit log).
-- Removed the upstream CI workflows; added a Windows start script.
+  audit log, DOCX report).
+- Gated every enricher and flow launch on an open, unexpired case.
+- Recorded what enrichers write as sourced assertions; added hypothesis review,
+  document ingestion, timeline, search, source rating, monitoring and a
+  local-model assistant.
+- Added enrichers for GLEIF, OpenSanctions, TED, ANAC, RDAP, crt.sh, the
+  Wayback Machine, Wikidata, GDELT, Companies House and OpenCorporates, and
+  the Tender, Officeholder and PublicOffice types.
+- Removed the upstream CI workflows; added start scripts for Windows, Linux,
+  macOS and GitHub Codespaces, and an Ollama service.
+- Replaced the product name, logo and interface texts; rewrote the
+  documentation.
+
+The full list is in CHANGELOG.md.

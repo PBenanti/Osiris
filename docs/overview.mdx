@@ -1,59 +1,65 @@
 ---
-title: "Welcome to Flowsint"
-description: "Complete documentation for Flowsint - a modular OSINT investigation platform."
+title: "Osiris"
+description: "Documentazione di Osiris, piattaforma personale d'indagine su fonti aperte."
 category: "Overview"
 order: 1
-author: "Flowsint Team"
-tags: ["documentation", "overview", "getting-started"]
-version: "1.2.8"
-last_updated_at: "2026-05-15"
+author: "Osiris"
+tags: ["documentation", "overview"]
+version: "0.1.0"
+last_updated_at: "2026-12-19"
 ---
 
-### What is Flowsint?
+### Che cos'è Osiris
 
-Flowsint is a modular investigation and reconnaissance platform focused on OSINT (Open Source Intelligence). It provides:
+Osiris è una piattaforma personale d'indagine su fonti aperte, derivata da
+[Flowsint](https://github.com/reconurge/flowsint). Lavora su organizzazioni,
+infrastruttura digitale, documenti e persone nel loro ruolo pubblico.
 
-- Graph-based visualization of entity relationships
-- 30+ automated enrichers for intelligence gathering
-- Modular architecture with clean separation of concerns
-- Privacy-first design with local data storage
-- Extensible platform for custom enrichers
-- Automated search flows (more on that [here](/docs/getting-started/flows))
-
-<Alert variant="warning">
-    <AlertTitle>Disclaimer !</AlertTitle>
-    <AlertDescription>
-    The author(s) and contributor(s) of this tool assume no responsibility or liability for any damages, losses, or consequences that may result from the use or misuse of this software.
-    By using this tool, you acknowledge and agree that:
-        - You are solely responsible for your use of this software
-        - You will use this tool in compliance with all applicable laws and regulations
-        - You will obtain proper authorization before conducting any security testing or reconnaissance activities
-        - You understand the potential risks and legal implications of using security tools
-</AlertDescription>
-  </Alert>
-
-### Why Flowsint?
-
-If you've already practiced some OSINT, you know that analysts often rely on a multitude of research tools: scripts, third-party services, specialized applications. But these tools often work **in silos** and quickly become obsolete if they're not maintained: a service disappears, an API changes, an access point closes. The analyst juggles with unstable tools and sometimes has to **manually adapt their data** to continue their investigation.
-
-OSINT tools, for most, are **consumables**: they evolve, appear, and disappear. Research methods change, security mechanisms evolve. However, the fundamental need always remains the same: **to see, exploit, and analyze data in a clear and understandable way**. Analysts need to be able to list, centralize, and visualize connections to have a clear understanding of their investigation.
-
-This is exactly what Flowsint was built for: a solid and durable foundation on which your investigations rest. Tools become simple extensions that plug in and unplug easily. A new tool comes out, and with a few manipulations it can be integrated into your investigation workflow.
-
-**Flowsint is the stable infrastructure that allows you to stay agile in the face of constant evolution of methods and sources.**
-
-Flowsint is a local tool, running on your machine only. This ensures a great level of confidentiality, but comes with responsabilities.
+- Grafo di entità e relazioni, costruito lanciando moduli sui nodi.
+- 48 moduli: registri societari, LEI, sanzioni, appalti, domini, certificati,
+  archivi web, stampa.
+- Raccolta ammessa solo dentro un caso, con finalità dichiarata e scadenza.
+- Ogni dato legato alla fonte archiviata da cui proviene.
+- Fatti, inferenze e ipotesi distinti; nessuna fusione automatica per nome.
+- Registro non modificabile di ogni interrogazione.
+- Assistente d'indagine su modello locale; rapporto DOCX con le fonti in nota.
+- Dati conservati sulla macchina di chi indaga.
 
 <Alert variant="warning">
-    <AlertTitle>At your own risk</AlertTitle>
+    <AlertTitle>Perimetro</AlertTitle>
     <AlertDescription>
-    All enrichers run locally on your machine. This means you can get banned from some services or get flagged from infrastructures if you start making thousands of requests to the same service.
-    You need to always know what you are doing, and understand that gathering can go very fast in scale.
+    Osiris non costruisce profili di persone private. Una persona entra in un
+    caso solo per la carica che ricopre presso un ente indagato. Chi usa lo
+    strumento risponde dell'uso che ne fa e del rispetto delle leggi
+    applicabili. Vedere ETHICS.md e DISCLAIMER.md nel repository.
+    </AlertDescription>
+</Alert>
 
-    For example, you can very easily happen to be making DNS resolution requests for 10 000 IPs.
+### Da dove cominciare
 
-    Know you infrastructure and your limits. Know how the tools used in the enrichers actually work. You can have a list of the available enrichers and tools [here](/docs/sources/available-enrichers).
-</AlertDescription>
-  </Alert>
+| Documento | Contenuto |
+| --- | --- |
+| [Installazione](/docs/getting-started/quickstart) | avvio e prima indagine |
+| [Moduli](/docs/getting-started/enrichers) | che cos'è un modulo e come si lancia |
+| [Flussi](/docs/getting-started/flows) | sequenze di moduli |
+| [Vault](/docs/getting-started/vault) | chiavi dei servizi |
+| [Catalogo dei moduli](/docs/sources/available-enrichers) | elenco completo |
+| [Glossario](/docs/syllabus) | i termini usati |
+| [Sviluppatori](/docs/developers/getting-started) | scrivere tipi, strumenti e moduli |
 
-If all those points are clear for you, let's start investigating !
+Nel repository: `docs/GUIDA.md` (guida rapida), `docs/MANUALE.md` (manuale
+d'uso), `OSIRIS.md` (riferimento tecnico).
+
+### Architettura
+
+| Componente | Ruolo |
+| --- | --- |
+| `flowsint-app` | interfaccia React |
+| `flowsint-api` | API FastAPI e migrazioni |
+| `flowsint-core` | orchestrazione, grafo, provenienza, documenti, assistente |
+| `osiris-core` | casi, fonti, asserzioni, registro, rapporto |
+| `flowsint-enrichers` | moduli e strumenti |
+| `flowsint-types` | tipi di entità |
+
+Servizi: PostgreSQL, Neo4j, Redis, worker Celery, Ollama. I nomi `flowsint-*`
+sono quelli del progetto d'origine.

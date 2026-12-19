@@ -1,11 +1,18 @@
 # flowsint-types
 
-The types used in the flowsint enrichers and core for flowsint.
+I tipi di entità usati dai moduli e dal nucleo di Osiris. Il nome del
+pacchetto è quello del progetto d'origine, Flowsint.
 
-## Testing
+Tipi aggiunti da Osiris: `Tender` (avviso o aggiudicazione di gara),
+`Officeholder` (titolare di carica: nome, scheda, fonte) e `PublicOffice`
+(carica pubblica). `Organization` ha in più i campi di registro, LEI e liste.
+
+Restano nello schema alcuni tipi ereditati che nessun modulo di Osiris produce
+(`Individual`, `Phone`, `Username`, `SocialAccount` e altri): vedere i limiti
+aperti in `OSIRIS.md`.
+
+## Prove
 
 ```bash
 uv run pytest
 ```
-
->  ⚠️ 🚧 Work in progress !.

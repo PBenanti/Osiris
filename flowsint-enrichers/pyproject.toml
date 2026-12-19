@@ -1,7 +1,7 @@
 [project]
 name = "flowsint-enrichers"
 version = "1.2.11"
-description = "Enricher modules for flowsint"
+description = "Enricher modules for Osiris (fork of Flowsint)"
 license = "Apache-2.0"
 authors = [{ name = "dextmorgn", email = "contact@flowsint.io" }]
 requires-python = ">=3.12,<4.0"

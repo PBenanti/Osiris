@@ -1,7 +1,9 @@
-# flowsint-enrichers tests
+# Prove di flowsint-enrichers
 
-Run the tests (make sure you are in `flowsint_tranforms` folder). 
+Dalla cartella `flowsint-enrichers`:
 
 ```bash
-python -m pytest tests/ -v --tb=short
+uv run pytest -q
 ```
+
+I servizi esterni sono sostituiti da risposte nella forma documentata.

@@ -1,29 +1,42 @@
-# Disclaimer
+# Avvertenza
 
-This software is provided "as is", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose and noninfringement.
+Osiris è fornito «così com'è», senza garanzie di alcun tipo, esplicite o
+implicite, comprese quelle di commerciabilità, idoneità a uno scopo e non
+violazione, nei termini della licenza Apache 2.0.
 
-## No Responsibility
+## Che cosa lo strumento non garantisce
 
-The author(s) and contributor(s) of this tool assume no responsibility or liability for any damages, losses, or consequences that may result from the use or misuse of this software. This includes, but is not limited to:
+- **I dati non sono accertamenti.** Osiris riporta ciò che le fonti dichiarano,
+  con la fonte e un grado di affidabilità. Un registro può contenere dati
+  errati o non aggiornati; una corrispondenza per nome può riguardare un
+  omonimo. Ogni risultato va riscontrato prima di essere usato.
+- **L'assenza di risultati non prova nulla.** Non comparire in una lista di
+  sanzioni, in un registro o in un archivio interrogato da Osiris non dimostra
+  l'assenza da ogni lista o registro.
+- **L'assistente può sbagliare.** Le sue osservazioni sono proposte di un
+  modello linguistico: citano le asserzioni su cui poggiano, ma possono
+  leggerle male.
+- **Lo sviluppo è in corso.** Parte delle funzioni non è stata provata contro i
+  servizi veri: lo stato è nel [riferimento tecnico](OSIRIS.md#stato-delle-verifiche).
 
-- Any damage to systems, networks, or data
-- Any legal consequences resulting from unauthorized or improper use
-- Any business losses or operational disruptions
-- Any security incidents or breaches
+## Responsabilità di chi lo usa
 
-## User Responsibility
+Usando Osiris si accetta di:
 
-By using this tool, you acknowledge and agree that:
+- essere i soli responsabili dell'uso e delle sue conseguenze;
+- rispettare le leggi applicabili, comprese quelle sulla protezione dei dati
+  personali, e le condizioni d'uso e le licenze dei servizi interrogati;
+- avere titolo per ogni attività che agisce su sistemi altrui;
+- custodire il file `.env` e le chiavi dei servizi.
 
-- You are solely responsible for your use of this software
-- You will use this tool in compliance with all applicable laws and regulations
-- You will obtain proper authorization before conducting any security testing or reconnaissance activities
-- You understand the potential risks and legal implications of using security tools
+Gli autori di Osiris e di Flowsint non rispondono di danni, perdite o
+conseguenze legali derivanti dall'uso o dall'uso improprio del software.
 
-## Intended Use
+## Uso previsto
 
-This tool is intended for legitimate security research, authorized penetration testing, and defensive security purposes only. Any use of this tool for malicious purposes or without proper authorization is strictly prohibited and may be illegal.
+Indagine e ricerca lecite su fonti aperte, entro il perimetro descritto nei
+[principi d'uso](ETHICS.md).
 
-## No Support Guarantee
+## Assistenza
 
-The author(s) provide this software without any guarantee of support, updates, or maintenance. Use at your own risk.
+Nessuna garanzia di assistenza, aggiornamenti o manutenzione.

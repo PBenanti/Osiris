@@ -1,53 +1,63 @@
 ---
-title: "Enrichers"
-description: "Quick start guide to using Enrichers for your OSINT investigations."
+title: "Moduli"
+description: "Che cos'è un modulo (enricher) e come si usa."
 category: "Getting started"
 order: 4
-author: "Flowsint Team"
+author: "Osiris"
 tags: ["tutorial", "getting-started", "enrichers"]
-version: "1.2.8"
-last_updated_at: "2026-05-15"
+version: "0.1.0"
+last_updated_at: "2026-12-19"
 ---
 
-### What is an Enricher?
+### Che cos'è un modulo
 
-An enricher is an operation that, starting from an input element A (source entity), produces one or more elements B (target entities) by applying a search or correlation method called a pivot.
-
-Example:
-
-```bash
-A = my.domain.com (domain name)
-    ↓
-p = “DNS resolution” (pivot)
-    ↓
-B = 12.23.34.45 (IP address)
-```
-
-That said, a pivot is the method or technical process used to derive B from A. The pivot defines how the transformation obtains its result (e.g., DNS resolution, WHOIS lookup, API query, etc.).
-
-Example:
+Un modulo è un'operazione che, da un'entità di partenza A, ne ricava una o più
+B applicando un metodo di ricerca detto pivot. Nel codice e nei menu si chiama
+*enricher*.
 
 ```bash
-DNS Resolution → domain → IP
+A = my.domain.com (dominio)
     ↓
-WHOIS Lookup → IP → owner
+p = "risoluzione DNS" (pivot)
     ↓
-Reverse Image Search → image → web pages containing that image
+B = 12.23.34.45 (indirizzo IP)
 ```
 
-Flowsint comes with a bunch of prebuilt enrichers, divided into multiple categories. Those enrichers can use standard pivots that your machine can support by default (DNS resolution, WHOIS request, etc.) and some other that depend on external tools. 
+I moduli di Osiris usano:
 
-Those can be : 
+- operazioni native: DNS, WHOIS;
+- strumenti in contenitore: [subfinder](https://github.com/projectdiscovery/subfinder), [asnmap](https://github.com/projectdiscovery/asnmap);
+- servizi pubblici senza chiave: GLEIF, TED, RDAP, crt.sh, Wayback Machine, Wikidata, GDELT;
+- servizi con chiave: Companies House, OpenCorporates, OpenSanctions, Whoxy.
 
-- Native : DNS resolutions, Whois, etc.
-- Docker tools: [subfinder](https://github.com/projectdiscovery/subfinder), [asnmap](https://github.com/projectdiscovery/asnmap), etc.
-- Python tools: [sherlock](https://github.com/sherlock-project/sherlock), [maigret](https://github.com/soxoj/maigret), [flowsint/recontrack](https://github.com/flowsint/recontrack), [flowsint/reconcrawl](https://github.com/flowsint/reconcrawl), [flowsint/reconspread](https://github.com/flowsint/reconspread), etc. 
-- External services (paid or free): [shodan](https://www.shodan.io/), [whoxy](https://www.whoxy.com/), [whoisxmlapi](https://www.whoisxmlapi.com), etc.
+### Come si lancia
 
-### Making your own enrichers
+Clic destro su un nodo dello sketch, poi il modulo. Sono proposti i moduli che
+accettano quel tipo di nodo. Se il modulo ha parametri, si apre una scheda per
+sceglierli.
 
-Creating your own enrichers invloves multiple steps, but is not that trivial.
+### Che cosa succede a ogni lancio
 
-If you plan on writting your own enrichers and think they could help the community, please contribute by making a pull request !
+1. Osiris controlla che l'indagine abbia un caso aperto e non scaduto.
+2. Scrive a registro un'interrogazione per ciascuna entità.
+3. Archivia la risposta della fonte.
+4. Registra un'asserzione per ogni proprietà e relazione prodotta.
 
-Please refer to [this section](/docs/developers/managing-enrichers) to start building your own enrichers.
+### Corrispondenze per nome
+
+Un modulo che cerca per nome crea dei candidati e li lega al nodo di partenza
+con `POSSIBLY_SAME_AS`, come **ipotesi**. Chi indaga le conferma o le scarta
+dal riquadro del caso. I moduli che ricavano dati ulteriori vanno lanciati sul
+candidato giusto, che porta l'identificativo (LEI, numero di registro, scheda
+Wikidata).
+
+### Chiavi
+
+Le chiavi si salvano nel [Vault](/docs/getting-started/vault) con il nome che
+il modulo dichiara.
+
+### Scrivere un modulo
+
+Vedere [Managing enrichers](/docs/developers/managing-enrichers) e, per le
+regole proprie di Osiris, la sezione «Scrivere un modulo con provenienza» di
+`OSIRIS.md`.

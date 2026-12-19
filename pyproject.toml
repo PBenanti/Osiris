@@ -1,7 +1,7 @@
 [project]
 name = "flowsint"
 version = "1.2.11"
-description = "Flowsint multi-module project"
+description = "Osiris multi-module project (fork of Flowsint)"
 authors = [{ name = "dextmorgn", email = "contact@flowsint.io" }]
 requires-python = ">=3.12,<4.0"
 dependencies = [

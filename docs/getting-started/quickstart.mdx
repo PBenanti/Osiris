@@ -1,42 +1,63 @@
 ---
-title: "Installation"
-description: "Quick start guide to using Flowsint for your OSINT investigations."
+title: "Installazione"
+description: "Avviare Osiris e condurre una prima indagine."
 category: "Getting started"
 order: 3
-author: "Flowsint Team"
+author: "Osiris"
 tags: ["tutorial", "quickstart", "installation"]
-version: "1.2.8"
-last_updated_at: "2026-05-15"
+version: "0.1.0"
+last_updated_at: "2026-12-19"
 ---
 
-### Prerequisites
+### Prerequisiti
 
-Before installing Flowsint, ensure you have the following installed on your system:
-
-- **Docker** and **Docker Compose**
-- **Make** (for build automation)
+- **Docker** con Docker Compose (su Windows: Docker Desktop con WSL 2)
 - **Git**
+- 8 GB di memoria liberi, 16 per usare l'assistente
 
-### Installation
+### Avvio
 
-Clone the repo and run the start command.
+Windows, da PowerShell:
 
 ```bash
-git clone https://github.com/flowsint/flowsint.git
-cd flowsint
-make prod
+git clone https://github.com/PBenanti/Osiris.git
+cd Osiris
+.\osiris.ps1
 ```
 
-Some enrichers require API keys. Check out [this section](/docs/getting-started/enrichers#api-keys) to learn more.
+Linux e macOS:
 
-The application should automatically open at http://localhost:5173.
+```bash
+git clone https://github.com/PBenanti/Osiris.git
+cd Osiris
+./osiris.sh
+```
 
-### Create your first investigation
+Lo script genera il file `.env` con i segreti della macchina e avvia i
+servizi. Il primo avvio richiede alcuni minuti. L'interfaccia è su
+http://localhost:5173. Per fermare: lo stesso script seguito da `stop`.
 
-Start by logging in or registering from the home page. From your dashboard, create a new investigation by clicking "New investigation." Add your first entity—such as a domain name—to the canvas. Right-click the entity to open the context menu and run an enricher. As results appear, explore the newly discovered entities and relationships directly in the graph.
+Su GitHub Codespaces l'ambiente lancia `./osiris.sh` da solo: aprire la porta
+5173 dalla scheda Ports e lasciarla privata.
 
-### Running your first enricher
+### Prima indagine
 
-You could start by discovering subdomains for a domain for example.
+1. Registrare un utente e accedere.
+2. Creare un'indagine.
+3. Nella pagina dell'indagine **aprire il caso**: finalità (almeno venti
+   caratteri), perimetro facoltativo, data di conservazione.
+4. Creare uno sketch e aggiungere un nodo, per esempio il dominio
+   `example.org`.
+5. Clic destro sul nodo e lanciare `domain_to_registration`.
+6. Aprire la scheda «Fonti» del nodo per vedere da dove viene ogni dato.
 
-Add a domain entity like `example.com` to your investigation, then right-click the domain node and select the "domain_to_subdomains" enricher. Wait for the enricher to complete; newly discovered subdomains will be added to your graph for you to review.
+<Alert variant="warning">
+    <AlertTitle>Senza caso non si raccoglie</AlertTitle>
+    <AlertDescription>
+    Finché l'indagine non ha un caso aperto, ogni modulo è rifiutato con il
+    messaggio «l'indagine non ha un caso».
+    </AlertDescription>
+</Alert>
+
+Alcuni moduli chiedono una chiave: vedere [Vault](/docs/getting-started/vault).
+Il percorso completo è in `docs/GUIDA.md`.

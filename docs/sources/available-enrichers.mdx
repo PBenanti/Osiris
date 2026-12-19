@@ -1,163 +1,111 @@
 ---
-title: "Enrichers catalog"
-description: "Quick start guide to using Enrichers for your OSINT investigations."
+title: "Catalogo dei moduli"
+description: "I 48 moduli di Osiris, per tipo di entità, con fonte e chiave richiesta."
 category: "Sources"
 order: 11
-author: "Flowsint Team"
-tags: ["tutorial", "getting-started", "enrichers"]
-version: "1.2.8"
-last_updated_at: "2026-05-15"
+author: "Osiris"
+tags: ["reference", "enrichers"]
+version: "0.1.0"
+last_updated_at: "2026-12-19"
 ---
 
-### ASN
-**asn_to_cidrs**: Given an ASN, enumerate its announced CIDR ranges.
-Tools/Pivots: [asnmap](https://github.com/projectdiscovery/asnmap) (CLI), [jq](https://jqlang.github.io/jq/) (CLI)
-
-### CIDR
-**cidr_to_ips**: Expand a CIDR to IPs by PTR enumeration heuristics.
-Tools/Pivots: [dnsx](https://github.com/projectdiscovery/dnsx) (CLI)
-
-### Crypto
-**cryptowallet_to_transactions**: Fetch ETH wallet transactions and map wallet-to-wallet relationships.
-Tools/APIs: [Etherscan API](https://docs.etherscan.io/)
-
-**cryptowallet_to_nfts**: Fetch ERC-721/1155 NFT transfers for a wallet.
-Tools/APIs: [Etherscan API](https://docs.etherscan.io/)
-
-### Domain
-**domain_to_ip**: Resolve domains to IPv4 addresses.
-Tools/Pivots: DNS resolution (socket)
-
-**domain_to_subdomains**: Discover subdomains for a domain.
-Tools/APIs: [subfinder](https://github.com/projectdiscovery/subfinder) (CLI), fallback to [crt.sh JSON API](https://crt.sh/?output=json)
-
-**domain_to_whois**: Retrieve WHOIS registration data for a domain.
-Tools/APIs: [python-whois](https://pypi.org/project/python-whois/)
-
-**domain_to_asn**: Map a domain to its ASN by resolving and querying ASN data.
-Tools/Pivots: system DNS, [asnmap](https://github.com/projectdiscovery/asnmap) (CLI)
-
-**domain_to_root_domain**: Convert a subdomain to its registrable root.
-Tools/Pivots: internal domain utils
-
-**domain_to_history**: Retrieve historical WHOIS records and extract related entities (individuals, organizations, emails, phones, locations).
-Tools/APIs: [Whoxy API](https://www.whoxy.com/api/)
-
-**domain_to_website**: Convert a domain to a reachable website URL (HTTP/HTTPS), following redirects.
-Tools/Pivots: HTTP HEAD requests
-
-**domain_to_tls**: Retrieve TLS/SSL certificate information for a domain.
-Tools/Pivots: [httpx](https://github.com/projectdiscovery/httpx) (CLI)
-
-**domain_to_whois_history**: Retrieve historical WHOIS records for a domain and extract related entities (individuals, organizations, emails, locations).
-Tools/APIs: [WhoisXML API](https://whois.whoisxmlapi.com/)
-
-**domain_to_dehashed**: Get breach intelligence (credentials, related individuals) associated with a domain.
-Tools/APIs: [DeHashed API](https://www.dehashed.com/docs)
-
-### Email
-**email_to_breaches**: Check whether an email appears in known breaches.
-Tools/APIs: [Have I Been Pwned API](https://haveibeenpwned.com/API/v3)
-
-**email_to_gravatar**: Check Gravatar existence and profile for an email (via MD5 hash).
-Tools/APIs: [Gravatar endpoints](https://en.gravatar.com/site/implement/images/)
-
-**email_to_domain**: Extract the domain part of an email address.
-Tools/Pivots: internal email parser
-
-**email_to_domains**: Find domains registered by a given email address; extract related contacts and entities.
-Tools/APIs: [Whoxy API](https://www.whoxy.com/api/)
-
-**email_to_username**: Extract the local-part of an email as a Username entity.
-Tools/Pivots: internal email parser
-
-**email_to_intelligence**: Get breach intelligence (credentials, related individuals) associated with an email.
-Tools/APIs: [DeHashed API](https://www.dehashed.com/docs)
-
-**email_to_device_hudsonrock**: Look up devices compromised by infostealers and associated with an email.
-Tools/APIs: [HudsonRock API](https://www.hudsonrock.com/)
-
-### Individual
-**individual_to_domains**: Find domains registered by a specific person; extract related contacts and attributes.
-Tools/APIs: [Whoxy API](https://www.whoxy.com/api/)
-
-**individual_to_organization**: Find organizations related to a person in French registries.
-Tools/APIs: SIRENE (via internal SireneTool) — see [INSEE Sirene API](https://api.insee.fr/catalogue/#/datasets/sirene)
-
-### IP
-**ip_to_domain**: Reverse-resolve IPs to domains via PTR and Certificate Transparency pivots.
-Tools/APIs: DNS PTR (socket), [crt.sh JSON API](https://crt.sh/?output=json)
-
-**ip_to_infos**: Enrich IPs with geolocation and ISP data.
-Tools/APIs: [ip-api.com](https://ip-api.com/)
-
-**ip_to_asn**: Map IPs to their ASN.
-Tools/Pivots: AsnmapTool ([asnmap](https://github.com/projectdiscovery/asnmap))
-
-**ip_to_ports**: Scan an IP for open ports and services.
-Tools/Pivots: [naabu](https://github.com/projectdiscovery/naabu) (CLI)
-
-**ip_to_fraudscore**: Compute a fraud risk score for an IP address.
-Tools/APIs: [Scamalytics API](https://scamalytics.com/ip-api)
-
-**ip_to_intelligence**: Get breach intelligence (credentials, related individuals) associated with an IP.
-Tools/APIs: [DeHashed API](https://www.dehashed.com/docs)
+«Osiris» indica i moduli aggiunti, che archiviano la risposta grezza della
+fonte e ne dichiarano l'affidabilità. «Ereditato» indica i moduli di Flowsint:
+funzionano e passano dal caso, ma archiviano solo ciò che hanno estratto.
 
 ### Organization
-**org_to_domains**: Find domains registered by an organization; extract contacts and related entities.
-Tools/APIs: [Whoxy API](https://www.whoxy.com/api/)
 
-**org_to_infos**: Enrich organizations with French registry data and leaders.
-Tools/APIs: SIRENE (SireneTool) — see [INSEE Sirene API](https://api.insee.fr/catalogue/#/datasets/sirene)
+| Modulo | Origine | Fonte | Chiave | Risultato |
+| --- | --- | --- | --- | --- |
+| `org_to_lei` | Osiris | [GLEIF](https://www.gleif.org/) | no | entità giuridiche con quel nome (ipotesi) |
+| `org_to_parents` | Osiris | GLEIF | no | controllante diretta e ultima dichiarate |
+| `org_to_children` | Osiris | GLEIF | no | controllate dirette dichiarate (prime 200) |
+| `org_to_registry` | Osiris | [Companies House](https://developer.company-information.service.gov.uk/), [OpenCorporates](https://api.opencorporates.com/) | `COMPANIES_HOUSE_API_KEY`, `OPENCORPORATES_API_KEY` | società con quel nome (ipotesi) |
+| `org_to_registry_officers` | Osiris | Companies House, OpenCorporates | le stesse | titolari di carica: nome, ruolo, periodo |
+| `org_to_sanctions` | Osiris | [OpenSanctions](https://www.opensanctions.org/) | `OPENSANCTIONS_API_KEY` | possibili voci in liste di sanzioni (ipotesi) |
+| `org_to_wikidata` | Osiris | [Wikidata](https://www.wikidata.org/) | no | schede con quel nome e identificativi incrociati (ipotesi) |
+| `org_to_officers` | Osiris | Wikidata | no | titolari di ruolo nell'ente, con periodo |
+| `org_to_tenders` | Osiris | [TED](https://ted.europa.eu/) | no | avvisi di gara europei (fino a 50) |
+| `org_to_italian_awards` | Osiris | ANAC, archivi caricati in locale | no | aggiudicazioni italiane (fino a 200) |
+| `org_to_news` | Osiris | [GDELT](https://www.gdeltproject.org/) | no | articoli recenti con il nome esatto (fino a 50) |
+| `org_to_infos` | Ereditato | SIRENE (Francia) | no | anagrafe d'impresa francese |
+| `org_to_domains` | Ereditato | Whoxy | `WHOXY_API_KEY` | domini registrati a suo nome |
+| `org_to_asn` | Ereditato | asnmap | `PDCP_API_KEY` | sistemi autonomi |
 
-**org_to_asn**: Find ASNs associated with an organization name.
-Tools/Pivots: [asnmap](https://github.com/projectdiscovery/asnmap) (CLI), [jq](https://jqlang.github.io/jq/) (CLI)
+### Officeholder
 
-### Phone
-**phone_to_infos**: Probe phone footprint across services (demo modules) and normalize number.
-Tools/APIs: ignorant modules (Amazon, Snapchat, Instagram), [httpx](https://github.com/projectdiscovery/httpx)
+| Modulo | Origine | Fonte | Chiave | Risultato |
+| --- | --- | --- | --- | --- |
+| `officeholder_to_offices` | Osiris | Wikidata | no | cariche pubbliche ricoperte, con periodo |
 
-**phone_to_carrier**: Look up carrier, country, and validity metadata for a phone number.
-Tools/APIs: [Veriphone API](https://veriphone.io/)
+### Domain
 
-**phone_to_device_hudsonrock**: Look up devices compromised by infostealers and associated with a phone number.
-Tools/APIs: [HudsonRock API](https://www.hudsonrock.com/)
+| Modulo | Origine | Fonte | Chiave | Risultato |
+| --- | --- | --- | --- | --- |
+| `domain_to_registration` | Osiris | RDAP, tramite rdap.org | no | date, stato, server dei nomi, registrar |
+| `domain_to_certificates` | Osiris | Certificate Transparency, tramite [crt.sh](https://crt.sh/) | no | sottodomini nei certificati (fino a 300) |
+| `domain_to_archive` | Osiris | [Wayback Machine](https://web.archive.org/) | no | prima e ultima cattura, anni con catture |
+| `domain_to_ip` | Ereditato | DNS | no | indirizzi IPv4 |
+| `domain_to_dns` | Ereditato | [dnsx](https://github.com/projectdiscovery/dnsx) | facoltativa | record A e AAAA |
+| `domain_to_subdomains` | Ereditato | [subfinder](https://github.com/projectdiscovery/subfinder), crt.sh | no | sottodomini |
+| `domain_to_root_domain` | Ereditato | calcolo | no | dominio principale |
+| `domain_to_whois` | Ereditato | WHOIS | no | scheda WHOIS |
+| `domain_to_tls` | Ereditato | [httpx](https://github.com/projectdiscovery/httpx) | no | dati del certificato |
+| `domain_to_website` | Ereditato | richiesta HTTP | no | sito |
+| `domain_to_asn` | Ereditato | [asnmap](https://github.com/projectdiscovery/asnmap) | `PDCP_API_KEY` | sistema autonomo |
+| `domain_to_history` | Ereditato | [Whoxy](https://www.whoxy.com/) | `WHOXY_API_KEY` | storico delle registrazioni |
+| `domain_to_whois_history` | Ereditato | [WhoisXML](https://www.whoisxmlapi.com) | `WHOISXML_API_KEY` | storico WHOIS |
 
-### Social
-**username_to_socials_sherlock**: Enumerate social accounts for a username using Sherlock.
-Tools/Pivots: [sherlock](https://github.com/sherlock-project/sherlock) (CLI)
+`domain_to_history` e `domain_to_whois_history` possono restituire nomi e
+recapiti di intestatari: vanno usati su domini di organizzazioni.
 
-**username_to_socials_maigret**: Enumerate social accounts for a username using Maigret and parse rich metadata.
-Tools/Pivots: [maigret](https://github.com/soxoj/maigret) (CLI)
+### Ip, ASN, CIDR
 
-**username_to_dehashed**: Get breach intelligence (credentials, related individuals) associated with a username.
-Tools/APIs: [DeHashed API](https://www.dehashed.com/docs)
-
-**username_to_device_hudsonrock**: Look up devices compromised by infostealers and associated with a username.
-Tools/APIs: [HudsonRock API](https://www.hudsonrock.com/)
+| Modulo | Origine | Fonte | Chiave | Risultato |
+| --- | --- | --- | --- | --- |
+| `ip_to_infos` | Ereditato | ip-api.com | no | rete, operatore, paese |
+| `ip_to_domain` | Ereditato | PTR, Certificate Transparency | no | domini |
+| `ip_to_asn` | Ereditato | asnmap | `PDCP_API_KEY` | sistema autonomo |
+| `ip_to_ports` | Ereditato | [naabu](https://github.com/projectdiscovery/naabu) | `PDCP_API_KEY` | porte aperte (scansione attiva) |
+| `ip_to_fraudscore` | Ereditato | Scamalytics | `SCAMLYTICS_USERNAME`, `SCAMLYTICS_API_KEY` | punteggio di rischio |
+| `asn_to_cidrs` | Ereditato | asnmap | `PDCP_API_KEY` | blocchi annunciati |
+| `cidr_to_ips` | Ereditato | mapcidr | `PDCP_API_KEY` | indirizzi del blocco |
 
 ### Website
-**website_to_crawler**: Crawl a website to extract emails and phone numbers.
-Tools/APIs: ReconCrawlTool (`reconcrawl`)
 
-**website_to_domain**: Extract the domain name from a website URL.
-Tools/Pivots: internal URL parser
+| Modulo | Origine | Fonte | Chiave | Risultato |
+| --- | --- | --- | --- | --- |
+| `website_to_domain` | Ereditato | calcolo | no | dominio |
+| `website_to_links` | Ereditato | crawler | no | collegamenti interni ed esterni |
+| `website_to_crawler` | Ereditato | crawler | no | contenuti raccolti dalla pagina |
+| `website_to_text` | Ereditato | richiesta HTTP | no | testo della pagina |
+| `website_to_webtrackers` | Ereditato | analisi della pagina | no | codici di tracciamento |
+| `tech_detect` | Ereditato | httpx | no | tecnologie in uso |
+| `website_to_subdomains` | Ereditato | c99.nl | `C99_API_KEY` | sottodomini |
 
-**website_to_subdomains**: Find subdomains of a website's domain via external scan.
-Tools/APIs: [c99.nl API](https://api.c99.nl/)
+### Email
 
-**website_to_links**: Crawl a website and collect internal/external links and domains.
-Tools/APIs: reconspread Crawler
+| Modulo | Origine | Fonte | Chiave | Risultato |
+| --- | --- | --- | --- | --- |
+| `email_to_domain` | Ereditato | calcolo | no | dominio dell'indirizzo |
+| `email_to_domains` | Ereditato | Whoxy | `WHOXY_API_KEY` | domini registrati con quell'indirizzo |
 
-**website_to_text**: Fetch and extract visible text from a webpage.
-Tools/APIs: HTTP GET, [BeautifulSoup](https://www.crummy.com/software/BeautifulSoup/bs4/doc/)
+### CryptoWallet
 
-**website_to_webtrackers**: Extract analytics/ads tracking codes from a website.
-Tools/APIs: recontrack TrackingCodeExtractor
+| Modulo | Origine | Fonte | Chiave | Risultato |
+| --- | --- | --- | --- | --- |
+| `cryptowallet_to_transactions` | Ereditato | [Etherscan](https://docs.etherscan.io/) | `ETHERSCAN_API_KEY` | transazioni |
+| `cryptowallet_to_nfts` | Ereditato | Etherscan | `ETHERSCAN_API_KEY` | trasferimenti di NFT |
 
----
+### Altro
 
-Notes
-- Some enrichers optionally depend on docker binaries: `subfinder`, `asnmap`, `dnsx`, `naabu`, `httpx`, and `jq` which are installed in the docker container.
-- API-keyed enrichers read keys from params or environment (e.g., `HIBP_API_KEY`, `ETHERSCAN_API_KEY`, `WHOXY_API_KEY`, `WHOISXML_API_KEY`, `DEHASHED_API_KEY`, `SCAMALYTICS_API_KEY`, `VERIPHONE_API_KEY`, `C99_API_KEY`).
-- Internal/test enrichers (`domain_to_dummy`, `ip_to_dummy_domains`, `n8n_connector`) are not listed here — they exist in the codebase but are not part of the public catalog.
+| Modulo | Origine | Risultato |
+| --- | --- | --- |
+| `n8n_connector` | Ereditato | invia i dati a un flusso n8n proprio tramite webhook |
+| `ip_to_dummy_domains` | Ereditato | modulo di prova: genera domini fittizi |
+
+### Moduli rimossi
+
+Rispetto a Flowsint sono stati tolti i moduli su individui, numeri di
+telefono, username e account social, Gravatar, e quelli che interrogavano
+archivi di violazioni e credenziali.

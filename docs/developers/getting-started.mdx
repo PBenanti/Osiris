@@ -1,18 +1,46 @@
 ---
-title: "Getting started"
-description: "This guide explains how you can contribute to Flowsint."
+title: "Per chi sviluppa"
+description: "Come estendere Osiris con tipi, strumenti e moduli."
 category: "Developers"
 order: 7
-author: "Flowsint Team"
+author: "Osiris"
 tags: ["tutorial", "developers", "getting-started"]
-version: "1.2.8"
-last_updated_at: "2026-05-15"
+version: "0.1.0"
+last_updated_at: "2026-12-19"
 ---
 
-## Contributing
+## Estendere Osiris
 
-Your contribution to Flowsint is highly encouraged ! 
+Si possono aggiungere [tipi](/docs/developers/managing-types),
+[strumenti](/docs/developers/managing-tools),
+[moduli](/docs/developers/managing-enrichers) e flussi. Il
+[formato del grafo](/docs/developers/graph-format) descrive nodi e archi
+nell'interfaccia.
 
-You can create your own [Types](/docs/developers/managing-types), [Tools](/docs/developers/managing-tools), [Enrichers](/docs/developers/managing-enrichers) and Flows, and sharing them by proposing [pull requests](https://github.com/flowsint/flowsint/pulls).
+Queste quattro guide sono ereditate da Flowsint e restano in inglese. Valgono
+per la meccanica; per Osiris si aggiungono le regole seguenti.
 
-Before diving in, you may also want to understand the [Graph format](/docs/developers/graph-format) to learn how nodes and edges are structured in the frontend visualization.
+## Regole di Osiris
+
+1. **Perimetro.** Nessun modulo che cerchi recapiti, account, indirizzi,
+   credenziali o dati da violazioni. Una persona si rappresenta solo come
+   `Officeholder`, legata a un ente da un ruolo. Gli esempi delle guide che
+   usano `Individual`, `Phone`, `Username`, `SocialAccount` o `Breach`
+   illustrano la meccanica dei tipi: non sono modelli da seguire.
+2. **Provenienza.** Un modulo archivia la risposta grezza del servizio con
+   `self.evidence(url, content, publisher=..., license=..., reliability=...)`
+   e crea nodi e relazioni dentro quel blocco.
+3. **Ipotesi.** Una corrispondenza per nome si registra con
+   `create_relationship(..., hypothesis=True)`.
+4. **Periodi.** Una relazione datata porta `valid_from` e `valid_to`.
+5. **Chiavi.** Si dichiarano come parametri `vaultSecret` e non entrano mai
+   negli indirizzi o nei contenuti archiviati.
+6. **Prove.** Ogni modulo ha prove che sostituiscono il servizio con risposte
+   nella forma documentata. Ciò che non è stato provato dal vero va dichiarato
+   in `OSIRIS.md`.
+
+Esempi da cui partire: `flowsint-enrichers/src/flowsint_enrichers/organization/to_lei.py`
+(ricerca per nome con ipotesi), `to_registry.py` (chiavi e scelta della fonte),
+`to_officers.py` (persone nel ruolo, con periodo).
+
+Comandi e convenzioni: `CONTRIBUTING.md`.
