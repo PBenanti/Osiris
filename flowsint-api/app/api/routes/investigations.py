@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.routes.cases import get_store
 from app.api.schemas.investigation import (
     CollaboratorAdd,
     CollaboratorRead,
@@ -136,6 +137,11 @@ def delete_investigation(
     service = create_investigation_service(db)
     try:
         service.delete(investigation_id, current_user.id)
+        # Osiris: con l'indagine se ne vanno asserzioni, fonti e copie del caso.
+        store = get_store(db)
+        case = store.case_for_investigation(str(investigation_id))
+        if case is not None:
+            store.purge_case(case.id)
         return None
     except NotFoundError:
         raise HTTPException(status_code=404, detail="Investigation not found")

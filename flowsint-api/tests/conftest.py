@@ -13,18 +13,25 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
+from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from app.main import app  # noqa: E402
 from flowsint_core.core.models import Base  # noqa: E402
 from flowsint_core.core.postgre_db import get_db  # noqa: E402
+from osiris_core.models import Base as OsirisBase  # noqa: E402
 
 
 @pytest.fixture
 def db_session():
+    # StaticPool: one connection for every thread, so the sync routes (which
+    # FastAPI runs in a worker thread) see the same in-memory database.
     engine = create_engine(
-        "sqlite:///:memory:", connect_args={"check_same_thread": False}
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
     )
     Base.metadata.create_all(engine)
+    OsirisBase.metadata.create_all(engine)
     Session = sessionmaker(bind=engine)
     session = Session()
     yield session

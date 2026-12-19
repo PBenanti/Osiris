@@ -47,7 +47,7 @@ export function useLaunchFlow(askUser: boolean = false) {
     toast.promise(launchFlowMutation.mutateAsync({ flowId: flow_id, body }), {
       loading: 'Loading...',
       success: () => `Flow ${flow_id} has been launched on ${count} node${count > 1 ? 's' : ''}.`,
-      error: () => `An error occurred launching flow.`
+      error: (e: Error) => e?.message || `An error occurred launching flow.`
     })
     return
   }

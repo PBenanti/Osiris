@@ -1,4 +1,5 @@
 import { CaseHeader } from './case-header'
+import { CaseSection } from './case-section'
 import { SketchesSection } from './sketches-section'
 import { AnalysesSection } from './analyses-section'
 import { Investigation } from '@/types'
@@ -8,7 +9,7 @@ type CaseOverviewPageProps = {
   investigation: Investigation
 }
 export function CaseOverviewPage({ investigation }: CaseOverviewPageProps) {
-  const { canCreate } = usePermissions()
+  const { canCreate, canEdit } = usePermissions()
 
   return (
     <main className="flex-1 h-full overflow-auto">
@@ -16,6 +17,11 @@ export function CaseOverviewPage({ investigation }: CaseOverviewPageProps) {
         <CaseHeader investigation={investigation} />
 
         <div className="space-y-8">
+          <CaseSection
+            investigationId={investigation.id}
+            title={investigation.name}
+            canEdit={canEdit}
+          />
           <SketchesSection sketches={investigation.sketches} canCreate={canCreate} />
           <AnalysesSection analyses={investigation.analyses} canCreate={canCreate} />
         </div>

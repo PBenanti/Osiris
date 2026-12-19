@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.routes.cases import authorize_launch, get_store
 from flowsint_core.core.celery import celery
 from flowsint_core.core.graph import create_graph_service
 from flowsint_core.core.models import Profile
@@ -65,7 +66,9 @@ async def launch_enricher(
     try:
         # Before anything reads the graph: an enricher writes its findings into
         # this sketch, so the caller needs update rights on its investigation.
-        enricher_service.get_sketch_for_launch(payload.sketch_id, current_user.id)
+        sketch = enricher_service.get_sketch_for_launch(
+            payload.sketch_id, current_user.id
+        )
 
         # Retrieve nodes from Neo4J by their element IDs
         type_registry = create_type_registry_service(db)
@@ -95,6 +98,11 @@ async def launch_enricher(
                     detail=f"Enricher '{enricher_name}' not found",
                 )
             is_template = True
+
+        # Osiris: nessuna raccolta senza un caso aperto; ogni lancio va a registro.
+        authorize_launch(
+            get_store(db), sketch.investigation_id, enricher_name, entities
+        )
 
         task_name = "run_template_enricher" if is_template else "run_enricher"
         task = celery.send_task(

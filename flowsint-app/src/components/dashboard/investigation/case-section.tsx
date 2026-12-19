@@ -1,0 +1,184 @@
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { caseService, type CaseCreate } from '@/api/case-service'
+
+const MIN_PURPOSE = 20
+
+function inDays(days: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+function formatDate(value: string): string {
+  return new Date(value).toLocaleDateString('it-IT')
+}
+
+function formatDateTime(value: string): string {
+  return new Date(value).toLocaleString('it-IT')
+}
+
+type CaseSectionProps = {
+  investigationId: string
+  title: string
+  canEdit: boolean
+}
+
+// Osiris: la dichiarazione di finalità e scadenza che autorizza la raccolta.
+// Senza un caso aperto l'API rifiuta ogni lancio di arricchitori e flussi.
+export function CaseSection({ investigationId, title, canEdit }: CaseSectionProps) {
+  const queryClient = useQueryClient()
+  const caseKey = ['osiris-case', investigationId]
+  const [purpose, setPurpose] = useState('')
+  const [scope, setScope] = useState('')
+  const [retainUntil, setRetainUntil] = useState(inDays(90))
+  const [showAudit, setShowAudit] = useState(false)
+
+  const { data: current, isLoading } = useQuery({
+    queryKey: caseKey,
+    queryFn: () => caseService.getByInvestigation(investigationId)
+  })
+
+  const { data: audit } = useQuery({
+    queryKey: ['osiris-audit', current?.id],
+    queryFn: () => caseService.audit(current!.id),
+    enabled: showAudit && !!current
+  })
+
+  const openCase = useMutation({
+    mutationFn: (body: CaseCreate) => caseService.open(investigationId, body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: caseKey })
+      toast.success('Caso aperto: la raccolta è autorizzata.')
+    },
+    onError: (e: Error) => toast.error(e.message)
+  })
+
+  const closeCase = useMutation({
+    mutationFn: (caseId: string) => caseService.close(caseId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: caseKey })
+      toast.success('Caso chiuso: la raccolta è sospesa.')
+    },
+    onError: (e: Error) => toast.error(e.message)
+  })
+
+  if (isLoading) return null
+
+  if (!current) {
+    const ready = purpose.trim().length >= MIN_PURPOSE && retainUntil > inDays(0)
+    return (
+      <section className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-4">
+        <h3 className="text-sm font-medium text-foreground">Caso non dichiarato</h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Finché l’indagine non ha una finalità e una scadenza, arricchitori e flussi non partono.
+        </p>
+        {canEdit && (
+          <form
+            className="mt-4 space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              openCase.mutate({ title, purpose, scope, retain_until: retainUntil })
+            }}
+          >
+            <div className="space-y-1">
+              <Label htmlFor="case-purpose">Finalità</Label>
+              <Textarea
+                id="case-purpose"
+                value={purpose}
+                onChange={(e) => setPurpose(e.target.value)}
+                placeholder="Che cosa si vuole accertare, e perché."
+                rows={3}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="case-scope">Perimetro (facoltativo)</Label>
+              <Input
+                id="case-scope"
+                value={scope}
+                onChange={(e) => setScope(e.target.value)}
+                placeholder="Entità e fonti ammesse."
+              />
+            </div>
+            <div className="flex items-end gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="case-retain">Conservare fino al</Label>
+                <Input
+                  id="case-retain"
+                  type="date"
+                  value={retainUntil}
+                  min={inDays(1)}
+                  onChange={(e) => setRetainUntil(e.target.value)}
+                />
+              </div>
+              <Button type="submit" size="sm" disabled={!ready || openCase.isPending}>
+                Apri il caso
+              </Button>
+            </div>
+          </form>
+        )}
+      </section>
+    )
+  }
+
+  return (
+    <section className="rounded-lg border p-4">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h3 className="text-sm font-medium text-foreground">
+            Caso{' '}
+            <span className={current.collectable ? 'text-emerald-600' : 'text-muted-foreground'}>
+              {current.collectable
+                ? 'aperto'
+                : current.status === 'open'
+                  ? 'scaduto'
+                  : current.status === 'closed'
+                    ? 'chiuso'
+                    : 'cancellato'}
+            </span>
+          </h3>
+          <p className="mt-1 text-sm text-foreground">{current.purpose}</p>
+          {current.scope && (
+            <p className="mt-1 text-xs text-muted-foreground">Perimetro: {current.scope}</p>
+          )}
+          <p className="mt-1 text-xs text-muted-foreground">
+            Aperto il {formatDate(current.opened_at)} · conservazione fino al{' '}
+            {formatDate(current.retain_until)}
+          </p>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setShowAudit((v) => !v)}>
+            {showAudit ? 'Nascondi registro' : 'Registro'}
+          </Button>
+          {canEdit && current.status === 'open' && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={closeCase.isPending}
+              onClick={() => closeCase.mutate(current.id)}
+            >
+              Chiudi il caso
+            </Button>
+          )}
+        </div>
+      </div>
+      {showAudit && (
+        <ul className="mt-4 max-h-64 space-y-1 overflow-auto border-t pt-3 text-xs">
+          {(audit ?? []).map((entry) => (
+            <li key={entry.seq} className="flex gap-3 text-muted-foreground">
+              <span className="shrink-0 tabular-nums">{formatDateTime(entry.at)}</span>
+              <span className="shrink-0 text-foreground">{entry.module}</span>
+              <span className="shrink-0">{entry.action}</span>
+              <span className="truncate">{entry.target}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}

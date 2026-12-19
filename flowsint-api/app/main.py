@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import (
     analysis,
     auth,
+    cases,
     chat,
     custom_types,
     enricher_templates,
@@ -51,6 +52,7 @@ app.include_router(sketches.router, prefix="/api/sketches", tags=["sketches"])
 app.include_router(
     investigations.router, prefix="/api/investigations", tags=["investigations"]
 )
+app.include_router(cases.router, prefix="/api/cases", tags=["cases"])
 app.include_router(enrichers.router, prefix="/api/enrichers", tags=["enrichers"])
 app.include_router(flows.router, prefix="/api/flows", tags=["flows"])
 app.include_router(events.router, prefix="/api/events", tags=["events"])

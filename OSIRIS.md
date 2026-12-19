@@ -53,8 +53,21 @@ Esempio:
     src = store.add_source(case.id, "https://example.org/lei", b"...", reliability=Reliability.A)
     store.assert_(case.id, "alfa", "Company", "name", "Alfa S.p.A.", source_id=src.id)
 
-Il nucleo è per ora una libreria con i suoi test: non è ancora collegato
-all'API e all'interfaccia.
+### Come si usa nell'interfaccia
+
+Ogni indagine ha al più un caso. Nella pagina dell'indagine un riquadro chiede
+finalità, perimetro e data di conservazione; finché il caso non è aperto,
+arricchitori e flussi vengono rifiutati (HTTP 409) e l'interfaccia mostra il
+motivo. Ogni lancio autorizzato scrive una voce di registro per ciascuna entità
+interrogata; il registro si legge dallo stesso riquadro. Chiudere il caso
+sospende la raccolta; cancellare l'indagine cancella asserzioni, fonti e copie.
+
+Rotte: `GET` e `POST /api/cases/by-investigation/{id}`, `POST /api/cases/{id}/close`,
+`GET /api/cases/{id}/audit`. I permessi sono quelli dell'indagine.
+
+Non ancora collegati: le asserzioni e l'archivio delle fonti (gli arricchitori
+scrivono ancora direttamente nel grafo di Flowsint) e la cancellazione
+automatica dei casi scaduti, che per ora va chiamata a mano (`Store.purge_expired`).
 
 ## Test
 
@@ -63,6 +76,6 @@ all'API e all'interfaccia.
 
 ## Prossimi passi
 
-1. Collegare il nucleo all'API e al database (migrazione, rotte, selettore del caso nell'interfaccia).
+1. Far scrivere agli arricchitori asserzioni con fonte, e pianificare la cancellazione dei casi scaduti.
 2. Sostituire i tipi di entità con lo schema FollowTheMoney e togliere i tipi residui fuori perimetro (Phone, Username, SocialAccount, Credential, Leak, Breach, CreditCard, BankAccount, Gravatar).
 3. Modulo 1: OpenCorporates, GLEIF, OpenSanctions, TED, ANAC.

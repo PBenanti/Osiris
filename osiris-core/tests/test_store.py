@@ -149,8 +149,7 @@ def test_expired_cases_are_purged(store, case):
     src = store.add_source(case.id, "https://example.org/x", b"x")
     store.assert_(case.id, "alfa", "Company", "name", "Alfa", source_id=src.id)
     assert store.purge_expired(today=FUTURE + timedelta(days=1)) == [case.id]
-    with store._session() as s:
-        assert s.get(type(case), case.id).status is CaseStatus.PURGED
+    assert store.get_case(case.id).status is CaseStatus.PURGED
 
 
 def test_audit_chain_detects_tampering(store, case):
@@ -160,3 +159,42 @@ def test_audit_chain_detects_tampering(store, case):
     with store.engine.begin() as c:
         c.execute(text("UPDATE osiris_audit SET target='altro' WHERE seq=2"))
     assert not store.verify_audit()
+
+
+def test_collection_from_an_investigation_needs_an_open_case(store):
+    with pytest.raises(CaseNotCollectable):
+        store.authorize_collection("inv-1", "domain_to_whois", ["example.org"])
+    case = store.open_case("Alfa", PURPOSE, FUTURE, investigation_id="inv-1")
+    with pytest.raises(OsirisError):
+        store.open_case("Bis", PURPOSE, FUTURE, investigation_id="inv-1")
+    got = store.authorize_collection("inv-1", "domain_to_whois", ["a.org", "b.org"])
+    assert got.id == case.id
+    queries = [e for e in store.audit(case.id) if e.action == "query"]
+    assert [(e.module, e.target) for e in queries] == [
+        ("domain_to_whois", "a.org"),
+        ("domain_to_whois", "b.org"),
+    ]
+    store.close_case(case.id)
+    with pytest.raises(CaseNotCollectable):
+        store.authorize_collection("inv-1", "domain_to_whois", ["a.org"])
+    assert len([e for e in store.audit(case.id) if e.action == "query"]) == 2
+
+
+def test_store_can_ride_on_a_caller_session(tmp_path):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from osiris_core.models import Base
+
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine)()
+    store = Store(session=session, archive_dir=tmp_path / "archive")
+    case = store.open_case("Alfa", PURPOSE, FUTURE, investigation_id="inv-1")
+    with pytest.raises(CaseNotCollectable):
+        store.authorize_collection("inv-2", "m", ["x"])
+    store.authorize_collection("inv-1", "m", ["x"])
+    assert store.case_for_investigation("inv-1").id == case.id
+    assert store.verify_audit()
+    with pytest.raises(OsirisError):
+        Store()

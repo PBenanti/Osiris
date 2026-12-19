@@ -1,0 +1,159 @@
+"""Casi: la dichiarazione di finalità e scadenza che autorizza la raccolta."""
+
+import os
+from datetime import date, datetime
+from typing import List, Optional
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user
+from flowsint_core.core.models import Profile
+from flowsint_core.core.postgre_db import get_db
+from flowsint_core.core.services import (
+    NotFoundError,
+    PermissionDeniedError,
+    create_investigation_service,
+)
+from osiris_core import CaseNotCollectable, OsirisError, Store
+
+router = APIRouter()
+
+
+def get_store(db: Session = Depends(get_db)) -> Store:
+    return Store(
+        session=db,
+        archive_dir=os.environ.get("OSIRIS_ARCHIVE_DIR", "osiris-archive"),
+    )
+
+
+class CaseCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    purpose: str
+    retain_until: date
+    scope: str = ""
+
+
+class CaseRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    investigation_id: Optional[str]
+    title: str
+    purpose: str
+    scope: str
+    status: str
+    opened_at: datetime
+    retain_until: date
+    collectable: bool = False
+
+
+class AuditRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    seq: int
+    at: datetime
+    module: str
+    action: str
+    target: str
+
+
+def _require(db: Session, user: Profile, investigation_id: UUID, action: str) -> None:
+    """Stessi permessi dell'indagine: chi la legge vede il caso, chi la
+    modifica lo apre e lo chiude."""
+    service = create_investigation_service(db)
+    try:
+        service.get_by_id(investigation_id, user.id)
+        service._check_permission(user.id, investigation_id, actions=[action])
+    except NotFoundError:
+        raise HTTPException(status_code=404, detail="Investigation not found")
+    except PermissionDeniedError:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+
+def _read(case) -> CaseRead:
+    out = CaseRead.model_validate(case)
+    out.status = case.status.value
+    out.collectable = case.status.value == "open" and case.retain_until >= date.today()
+    return out
+
+
+def authorize_launch(
+    store: Store, investigation_id: UUID, module: str, entities: List[dict]
+) -> None:
+    """Chiamata dalle rotte di lancio: senza caso aperto, niente raccolta."""
+    targets = [
+        str(e.get("nodeLabel") or e.get("label") or e.get("id") or "?")
+        for e in entities
+    ]
+    try:
+        store.authorize_collection(str(investigation_id), module, targets)
+    except CaseNotCollectable as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@router.get("/by-investigation/{investigation_id}", response_model=Optional[CaseRead])
+def get_case(
+    investigation_id: UUID,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    _require(db, current_user, investigation_id, "read")
+    case = store.case_for_investigation(str(investigation_id))
+    return _read(case) if case else None
+
+
+@router.post("/by-investigation/{investigation_id}", response_model=CaseRead)
+def open_case(
+    investigation_id: UUID,
+    payload: CaseCreate,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    _require(db, current_user, investigation_id, "update")
+    try:
+        case = store.open_case(
+            payload.title,
+            payload.purpose,
+            payload.retain_until,
+            scope=payload.scope,
+            investigation_id=str(investigation_id),
+        )
+    except OsirisError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    return _read(case)
+
+
+def _owned_case(db: Session, store: Store, user: Profile, case_id: str, action: str):
+    case = store.get_case(case_id)
+    if case is None or not case.investigation_id:
+        raise HTTPException(status_code=404, detail="Case not found")
+    _require(db, user, UUID(case.investigation_id), action)
+    return case
+
+
+@router.post("/{case_id}/close", response_model=CaseRead)
+def close_case(
+    case_id: str,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    _owned_case(db, store, current_user, case_id, "update")
+    store.close_case(case_id)
+    return _read(store.get_case(case_id))
+
+
+@router.get("/{case_id}/audit", response_model=List[AuditRead])
+def get_audit(
+    case_id: str,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    _owned_case(db, store, current_user, case_id, "read")
+    return store.audit(case_id)

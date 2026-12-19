@@ -1,6 +1,7 @@
 """Contract for the enricher endpoints: advertised params in, launch params out."""
 
 import uuid
+from datetime import date, timedelta
 from unittest.mock import MagicMock
 
 import pytest
@@ -15,6 +16,8 @@ from flowsint_core.core.models import (
     Sketch,
 )
 from flowsint_core.core.types import Role
+from osiris_core import Store
+from osiris_core.models import AuditEntry
 
 
 def _seed_template_owner(db_session, secrets):
@@ -104,7 +107,7 @@ def sent_task(monkeypatch):
     return captured
 
 
-def _seed_user(db_session, roles):
+def _seed_user(db_session, roles, with_case=True):
     """A user, their own investigation and sketch, and the role row that decides
     what they may do there. `roles=()` seeds no role row at all, which is how a
     stranger stands towards someone else's investigation."""
@@ -126,6 +129,13 @@ def _seed_user(db_session, roles):
             )
         )
     db_session.commit()
+    if with_case:
+        Store(session=db_session).open_case(
+            "Case",
+            "Verificare la catena di controllo della società Alfa.",
+            date.today() + timedelta(days=30),
+            investigation_id=str(investigation.id),
+        )
     headers = {"Authorization": f"Bearer {create_access_token({'sub': user.email})}"}
     return headers, str(sketch.id)
 
@@ -212,3 +222,22 @@ def test_launch_is_rejected_for_a_malformed_sketch_id(client, db_session, sent_t
 
     assert res.status_code == 404
     assert sent_task == {}
+
+
+def test_launch_is_refused_without_a_case(client, db_session, sent_task):
+    headers, sketch_id = _seed_user(db_session, (Role.OWNER,), with_case=False)
+    body = {"node_ids": ["4:abc:1"], "sketch_id": sketch_id}
+
+    res = client.post("/api/enrichers/some_enricher/launch", json=body, headers=headers)
+
+    assert res.status_code == 409
+    assert "caso" in res.json()["detail"]
+    assert sent_task == {}
+
+
+def test_launch_is_written_to_the_audit_log(client, db_session, sent_task):
+    res, _ = _launch(client, db_session)
+
+    assert res.status_code == 200
+    queries = db_session.query(AuditEntry).filter_by(action="query").all()
+    assert [(q.module, q.target) for q in queries] == [("some_enricher", "?")]

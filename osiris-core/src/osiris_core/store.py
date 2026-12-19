@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 from collections import defaultdict
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -38,12 +40,52 @@ class UnsourcedAssertion(OsirisError):
 
 
 class Store:
-    def __init__(self, database_url: str, archive_dir: str | Path):
-        self.engine = create_engine(database_url)
-        Base.metadata.create_all(self.engine)
-        self._session = sessionmaker(self.engine, expire_on_commit=False)
+    """Accesso al nucleo.
+
+    Due modi d'uso: autonomo, con un proprio database (``Store(url, archivio)``),
+    oppure appoggiato alla sessione di chi chiama (``Store(session=db)``), come
+    fa l'API: in quel caso le tabelle le crea la migrazione, non lo Store.
+    """
+
+    def __init__(
+        self,
+        database_url: str | None = None,
+        archive_dir: str | Path = "osiris-archive",
+        *,
+        session: Session | None = None,
+    ):
+        if (database_url is None) == (session is None):
+            raise OsirisError("Indicare un database oppure una sessione, non entrambi.")
+        self._external = session
+        if session is None:
+            self.engine = create_engine(database_url)
+            Base.metadata.create_all(self.engine)
+            self._factory = sessionmaker(self.engine, expire_on_commit=False)
+        else:
+            self.engine = session.get_bind()
         self.archive_dir = Path(archive_dir)
-        self.archive_dir.mkdir(parents=True, exist_ok=True)
+
+    @contextmanager
+    def _tx(self) -> Iterator[Session]:
+        """Sessione in scrittura: conferma all'uscita, annulla in caso d'errore."""
+        if self._external is not None:
+            try:
+                yield self._external
+                self._external.commit()
+            except BaseException:
+                self._external.rollback()
+                raise
+        else:
+            with self._factory.begin() as s:
+                yield s
+
+    @contextmanager
+    def _read(self) -> Iterator[Session]:
+        if self._external is not None:
+            yield self._external
+        else:
+            with self._factory() as s:
+                yield s
 
     # ---- registro -------------------------------------------------------
 
@@ -70,12 +112,12 @@ class Store:
 
     def log_query(self, case_id: str, module: str, target: str) -> None:
         """Da chiamare prima di ogni interrogazione esterna di un modulo."""
-        with self._session.begin() as s:
+        with self._tx() as s:
             self._collectable(s, case_id)
             self._log(s, module, "query", target, case_id)
 
     def audit(self, case_id: str | None = None) -> list[AuditEntry]:
-        with self._session() as s:
+        with self._read() as s:
             q = select(AuditEntry).order_by(AuditEntry.seq)
             if case_id:
                 q = q.where(AuditEntry.case_id == case_id)
@@ -94,7 +136,12 @@ class Store:
     # ---- casi -----------------------------------------------------------
 
     def open_case(
-        self, title: str, purpose: str, retain_until: date, scope: str = ""
+        self,
+        title: str,
+        purpose: str,
+        retain_until: date,
+        scope: str = "",
+        investigation_id: str | None = None,
     ) -> Case:
         if len(purpose.strip()) < 20:
             raise OsirisError(
@@ -102,24 +149,64 @@ class Store:
             )
         if retain_until <= date.today():
             raise OsirisError("La data di conservazione deve essere futura.")
-        with self._session.begin() as s:
+        with self._tx() as s:
+            if investigation_id and self._case_of(s, investigation_id):
+                raise OsirisError("Questa indagine ha già un caso.")
             case = Case(
-                title=title, purpose=purpose, scope=scope, retain_until=retain_until
+                title=title,
+                purpose=purpose,
+                scope=scope,
+                retain_until=retain_until,
+                investigation_id=investigation_id,
             )
             s.add(case)
             s.flush()
             self._log(s, "core", "open_case", title, case.id)
             return case
 
+    @staticmethod
+    def _case_of(s: Session, investigation_id: str) -> Case | None:
+        return s.scalars(
+            select(Case).where(Case.investigation_id == str(investigation_id))
+        ).first()
+
+    def get_case(self, case_id: str) -> Case | None:
+        with self._read() as s:
+            return s.get(Case, case_id)
+
+    def case_for_investigation(self, investigation_id: str) -> Case | None:
+        with self._read() as s:
+            return self._case_of(s, str(investigation_id))
+
+    def authorize_collection(
+        self, investigation_id: str, module: str, targets: list[str]
+    ) -> Case:
+        """Passaggio obbligato prima di una raccolta lanciata da un'indagine.
+
+        Rifiuta se l'indagine non ha un caso aperto e in corso di validità;
+        altrimenti scrive a registro una voce per ogni bersaglio.
+        """
+        with self._tx() as s:
+            case = self._case_of(s, str(investigation_id))
+            if case is None:
+                raise CaseNotCollectable(
+                    "Questa indagine non ha ancora un caso: dichiarare finalità "
+                    "e scadenza prima di raccogliere."
+                )
+            self._collectable(s, case.id)
+            for target in targets:
+                self._log(s, module, "query", target, case.id)
+            return case
+
     def close_case(self, case_id: str) -> None:
-        with self._session.begin() as s:
+        with self._tx() as s:
             case = s.get_one(Case, case_id)
             case.status = CaseStatus.CLOSED
             self._log(s, "core", "close_case", case.title, case_id)
 
     def purge_case(self, case_id: str) -> int:
         """Cancella asserzioni, fonti e copie archiviate. Resta il registro."""
-        with self._session.begin() as s:
+        with self._tx() as s:
             case = s.get_one(Case, case_id)
             hashes = {src.sha256 for src in case.sources if src.sha256}
             n = len(case.assertions)
@@ -139,7 +226,7 @@ class Store:
 
     def purge_expired(self, today: date | None = None) -> list[str]:
         today = today or date.today()
-        with self._session() as s:
+        with self._read() as s:
             ids = list(
                 s.scalars(
                     select(Case.id).where(
@@ -180,7 +267,7 @@ class Store:
         media_type: str = "",
         retrieved_at: datetime | None = None,
     ) -> Source:
-        with self._session.begin() as s:
+        with self._tx() as s:
             self._collectable(s, case_id)
             digest = None
             if content is not None:
@@ -240,7 +327,7 @@ class Store:
             raise UnsourcedAssertion(
                 "Un'inferenza richiede le asserzioni da cui è dedotta."
             )
-        with self._session.begin() as s:
+        with self._tx() as s:
             self._collectable(s, case_id)
             if source_id:
                 src = s.get(Source, source_id)
@@ -280,7 +367,7 @@ class Store:
 
     def history(self, case_id: str, entity_id: str) -> list[Assertion]:
         """Tutte le asserzioni su un'entità, in ordine di validità e raccolta."""
-        with self._session() as s:
+        with self._read() as s:
             rows = s.scalars(
                 select(Assertion).where(
                     Assertion.case_id == case_id, Assertion.entity_id == entity_id

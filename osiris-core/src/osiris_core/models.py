@@ -60,10 +60,14 @@ class Case(Base):
     purpose: Mapped[str] = mapped_column(Text)
     scope: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[CaseStatus] = mapped_column(
-        Enum(CaseStatus), default=CaseStatus.OPEN
+        Enum(CaseStatus, name="osiris_case_status"), default=CaseStatus.OPEN
     )
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     retain_until: Mapped[date] = mapped_column(Date)
+    # Indagine dell'interfaccia a cui il caso è legato (al più un caso ciascuna).
+    investigation_id: Mapped[str | None] = mapped_column(
+        String(36), nullable=True, unique=True, index=True
+    )
 
     assertions: Mapped[list[Assertion]] = relationship(
         back_populates="case", cascade="all, delete-orphan"
@@ -82,7 +86,7 @@ class Source(Base):
     publisher: Mapped[str] = mapped_column(String(200), default="")
     license: Mapped[str] = mapped_column(String(200), default="")
     reliability: Mapped[Reliability] = mapped_column(
-        Enum(Reliability), default=Reliability.F
+        Enum(Reliability, name="osiris_reliability"), default=Reliability.F
     )
     retrieved_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
@@ -102,7 +106,9 @@ class Assertion(Base):
     schema: Mapped[str] = mapped_column(String(100))
     prop: Mapped[str] = mapped_column(String(100))
     value: Mapped[str] = mapped_column(Text)
-    kind: Mapped[Kind] = mapped_column(Enum(Kind), default=Kind.FACT)
+    kind: Mapped[Kind] = mapped_column(
+        Enum(Kind, name="osiris_kind"), default=Kind.FACT
+    )
     source_id: Mapped[str | None] = mapped_column(
         ForeignKey("osiris_source.id"), nullable=True
     )

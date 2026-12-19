@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.routes.cases import authorize_launch, get_store
 from app.api.schemas.flow import FlowCreate, FlowRead, FlowUpdate
 from flowsint_core.core.celery import celery
 from flowsint_core.core.graph import create_graph_service
@@ -211,7 +212,7 @@ async def launch_flow(
     service = create_flow_service(db)
     try:
         flow = service.get_by_id(UUID(flow_id), current_user.id)
-        service.get_sketch_for_launch(payload.sketch_id, current_user.id)
+        sketch = service.get_sketch_for_launch(payload.sketch_id, current_user.id)
 
         # Retrieve entities from Neo4J by their element IDs
         type_registry = create_type_registry_service(db)
@@ -237,6 +238,11 @@ async def launch_flow(
         flow_branches = compute_flow_branches(sample_value, nodes, edges)
         serializable_branches = [branch.model_dump() for branch in flow_branches]
 
+        # Osiris: nessuna raccolta senza un caso aperto; ogni lancio va a registro.
+        authorize_launch(
+            get_store(db), sketch.investigation_id, f"flow:{flow.name}", entities
+        )
+
         task = celery.send_task(
             "run_flow",
             args=[
@@ -248,6 +254,8 @@ async def launch_flow(
         )
         return {"id": task.id}
 
+    except HTTPException:
+        raise
     except NotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except PermissionDeniedError:
