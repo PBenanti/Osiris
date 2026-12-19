@@ -93,15 +93,20 @@ Limiti noti:
   grezza del servizio interrogato.
 - Le fonti create così hanno affidabilità F (non valutata) e le asserzioni
   confidenza 1: la valutazione va ancora introdotta.
-- Il grafo di Flowsint (Neo4j) resta la vista principale e non viene toccato
-  dalla cancellazione a scadenza: questa elimina asserzioni, fonti e copie.
+- Dopo la cancellazione a scadenza l'indagine resta, vuota, con il caso
+  segnato come cancellato: per riprendere il lavoro serve una nuova indagine.
 - Un errore nella registrazione non ferma l'arricchitore: finisce nel log
   dello sketch e per quell'esecuzione il nodo resta nel grafo senza asserzione.
 - I tipi di entità sono ancora quelli di Flowsint. FollowTheMoney 4.13 richiede
   la libreria nativa ICU (pyicu), da aggiungere all'immagine Docker: rinviato.
 
 I casi scaduti vengono cancellati una volta al giorno dal worker Celery
-(avviato con `-B`).
+(avviato con `-B`): prima il grafo di ogni sketch dell'indagine, poi
+asserzioni, fonti e copie. Se il grafo non si lascia svuotare, il caso resta
+com'è e si riprova il giorno dopo.
+
+Nello sketch, la scheda «Fonti» del pannello di un nodo mostra lo storico
+dell'entità: ogni dato, la raccolta che lo sostiene e quando è stato raccolto.
 
 ## Test
 
@@ -110,6 +115,6 @@ I casi scaduti vengono cancellati una volta al giorno dal worker Celery
 
 ## Prossimi passi
 
-1. Estendere la cancellazione a scadenza al grafo; valutazione di fonti e confidenza; copia della risposta grezza.
+1. Valutazione di fonti e confidenza; copia della risposta grezza dei servizi interrogati.
 2. Sostituire i tipi di entità con lo schema FollowTheMoney e togliere i tipi residui fuori perimetro (Phone, Username, SocialAccount, Credential, Leak, Breach, CreditCard, BankAccount, Gravatar).
 3. Modulo 1: OpenCorporates, GLEIF, OpenSanctions, TED, ANAC.

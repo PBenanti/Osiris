@@ -224,16 +224,20 @@ class Store:
             self._log(s, "core", "purge_case", f"{n} assertions", case_id)
             return n
 
-    def purge_expired(self, today: date | None = None) -> list[str]:
+    def expired_cases(self, today: date | None = None) -> list[Case]:
+        """Casi oltre la data di conservazione e non ancora cancellati."""
         today = today or date.today()
         with self._read() as s:
-            ids = list(
+            return list(
                 s.scalars(
-                    select(Case.id).where(
+                    select(Case).where(
                         Case.retain_until < today, Case.status != CaseStatus.PURGED
                     )
                 )
             )
+
+    def purge_expired(self, today: date | None = None) -> list[str]:
+        ids = [case.id for case in self.expired_cases(today)]
         for cid in ids:
             self.purge_case(cid)
         return ids

@@ -2,18 +2,17 @@
 
 from typing import List
 
-from osiris_core import Store
-
 from ..core.celery import celery
 from ..core.postgre_db import SessionLocal
-from ..core.provenance import archive_dir
+from ..core.provenance import purge_expired_cases
 
 
 @celery.task(name="osiris_purge_expired")
 def purge_expired() -> List[str]:
-    """Cancella asserzioni, fonti e copie dei casi oltre la data di conservazione."""
+    """Cancella grafo, asserzioni, fonti e copie dei casi oltre la data di
+    conservazione."""
     session = SessionLocal()
     try:
-        return Store(session=session, archive_dir=archive_dir()).purge_expired()
+        return purge_expired_cases(session)
     finally:
         session.close()

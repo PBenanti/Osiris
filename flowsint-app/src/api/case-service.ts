@@ -23,6 +23,22 @@ export type AuditEntry = {
   target: string
 }
 
+export type Assertion = {
+  id: string
+  entity_id: string
+  schema_name: string
+  prop: string
+  value: string
+  kind: 'fact' | 'inference' | 'hypothesis'
+  confidence: number
+  valid_from: string | null
+  valid_to: string | null
+  collected_at: string
+  source_id: string | null
+  source_url: string | null
+  source_publisher: string | null
+}
+
 export type CaseCreate = {
   title: string
   purpose: string
@@ -42,6 +58,12 @@ export const caseService = {
   },
   close: async (caseId: string): Promise<OsirisCase> => {
     return fetchWithAuth(`/api/cases/${caseId}/close`, { method: 'POST' })
+  },
+  assertions: async (caseId: string, entityId: string): Promise<Assertion[]> => {
+    return fetchWithAuth(
+      `/api/cases/${caseId}/assertions?entity_id=${encodeURIComponent(entityId)}`,
+      { method: 'GET' }
+    )
   },
   audit: async (caseId: string): Promise<AuditEntry[]> => {
     return fetchWithAuth(`/api/cases/${caseId}/audit`, { method: 'GET' })

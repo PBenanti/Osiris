@@ -12,8 +12,10 @@ la risposta grezza del servizio interrogato, che la classe base non vede.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import uuid
+from datetime import date
 from typing import Any, Callable, Optional
 
 from pydantic import BaseModel
@@ -23,6 +25,8 @@ from osiris_core import CaseNotCollectable, Store
 
 from .logger import Logger
 from .models import Sketch
+
+log = logging.getLogger(__name__)
 
 SKIPPED_PROPS = {"nodeLabel"}
 
@@ -139,3 +143,39 @@ def open_recorder(
         session.close()
         Logger.error(str(sketch_id), {"message": f"Osiris: registro non aperto: {e}"})
         return None, None
+
+
+def purge_expired_cases(
+    session: Session,
+    clear_graph: Optional[Callable[[str], Any]] = None,
+    today: Optional[date] = None,
+) -> list[str]:
+    """Cancella i dati dei casi scaduti: prima il grafo di ogni sketch
+    dell'indagine, poi asserzioni, fonti e copie. Se il grafo non si lascia
+    svuotare il caso resta com'è e si riprova al giro successivo, così non
+    restano nodi senza più un caso che ne risponda."""
+    if clear_graph is None:
+        from .graph import create_graph_service
+
+        def clear_graph(sketch_id: str) -> Any:
+            return create_graph_service(
+                sketch_id=sketch_id, enable_batching=False
+            ).delete_all_sketch_nodes()
+
+    store = Store(session=session, archive_dir=archive_dir())
+    purged = []
+    for case in store.expired_cases(today):
+        case_id, investigation_id = case.id, case.investigation_id
+        try:
+            if investigation_id:
+                sketches = session.query(Sketch).filter(
+                    Sketch.investigation_id == uuid.UUID(investigation_id)
+                )
+                for sketch in sketches:
+                    clear_graph(str(sketch.id))
+            store.purge_case(case_id)
+            purged.append(case_id)
+        except Exception as e:
+            session.rollback()
+            log.error("Osiris: caso %s non cancellato: %s", case_id, e)
+    return purged

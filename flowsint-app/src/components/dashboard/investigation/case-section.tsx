@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { caseService, type CaseCreate } from '@/api/case-service'
+import { caseService, type AuditEntry, type CaseCreate } from '@/api/case-service'
 
 const MIN_PURPOSE = 20
 
@@ -21,6 +21,30 @@ function formatDate(value: string): string {
 
 function formatDateTime(value: string): string {
   return new Date(value).toLocaleString('it-IT')
+}
+
+function count(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`
+}
+
+// Voce di registro in parole: che cosa è successo e su che cosa.
+function describe(entry: AuditEntry): { what: string; detail: string } {
+  switch (entry.action) {
+    case 'open_case':
+      return { what: 'Caso aperto', detail: entry.target }
+    case 'close_case':
+      return { what: 'Caso chiuso', detail: entry.target }
+    case 'purge_case':
+      return { what: 'Dati cancellati', detail: '' }
+    case 'query':
+      return { what: 'Interrogazione', detail: `${entry.module} su ${entry.target}` }
+    case 'add_source': {
+      const enricher = entry.target.match(/^osiris:enricher\/([^?]+)/)
+      return { what: 'Raccolta registrata', detail: enricher ? enricher[1] : entry.target }
+    }
+    default:
+      return { what: entry.action, detail: entry.target }
+  }
 }
 
 type CaseSectionProps = {
@@ -151,8 +175,9 @@ export function CaseSection({ investigationId, title, canEdit }: CaseSectionProp
             {formatDate(current.retain_until)}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {current.n_assertions} asserzioni su {current.n_entities} entità, da {current.n_sources}{' '}
-            raccolte
+            {count(current.n_assertions, 'asserzione', 'asserzioni')} su{' '}
+            {count(current.n_entities, 'entità', 'entità')}, da{' '}
+            {count(current.n_sources, 'raccolta', 'raccolte')}
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
@@ -173,14 +198,16 @@ export function CaseSection({ investigationId, title, canEdit }: CaseSectionProp
       </div>
       {showAudit && (
         <ul className="mt-4 max-h-64 space-y-1 overflow-auto border-t pt-3 text-xs">
-          {(audit ?? []).map((entry) => (
-            <li key={entry.seq} className="flex gap-3 text-muted-foreground">
-              <span className="shrink-0 tabular-nums">{formatDateTime(entry.at)}</span>
-              <span className="shrink-0 text-foreground">{entry.module}</span>
-              <span className="shrink-0">{entry.action}</span>
-              <span className="truncate">{entry.target}</span>
-            </li>
-          ))}
+          {(audit ?? []).map((entry) => {
+            const { what, detail } = describe(entry)
+            return (
+              <li key={entry.seq} className="flex gap-3 text-muted-foreground">
+                <span className="shrink-0 tabular-nums">{formatDateTime(entry.at)}</span>
+                <span className="shrink-0 text-foreground">{what}</span>
+                <span className="truncate">{detail}</span>
+              </li>
+            )
+          })}
         </ul>
       )}
     </section>

@@ -36,6 +36,7 @@ import { queryKeys } from '@/api/query-keys'
 import IconPicker from '@/components/shared/icon-picker'
 import Relationships from './relationships'
 import NeighborsGraph from './neighbors'
+import Provenance from './provenance'
 import { Circle, Square, Triangle, Hexagon } from 'lucide-react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Slider } from '@/components/ui/slider'
@@ -298,7 +299,7 @@ StatusCodeBadge.displayName = 'StatusCodeBadge'
 // ── Main Component ────────────────────────────────────────────────────────────
 
 const DetailsPanel = memo(() => {
-  const { id: sketchId } = useParams({ strict: false })
+  const { id: sketchId, investigationId } = useParams({ strict: false })
   const { canEdit } = usePermissions()
   const nodesLength = useGraphStore((s) => s.nodesLength)
   const node = useGraphStore((s) => s.getCurrentNode())
@@ -565,6 +566,12 @@ const DetailsPanel = memo(() => {
             >
               Relations
             </TabsTrigger>
+            <TabsTrigger
+              value="provenance"
+              className="flex-1 rounded-none border-0 border-b-2 border-transparent data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:shadow-none text-xs h-full"
+            >
+              Fonti
+            </TabsTrigger>
             {canEdit && (
               <TabsTrigger
                 value="appearance"
@@ -693,6 +700,19 @@ const DetailsPanel = memo(() => {
               nodeId={node.id}
               nodeLength={nodesLength}
             />
+          </div>
+        </TabsContent>
+
+        {/* Osiris: provenance tab */}
+        <TabsContent value="provenance" className="flex-1 min-h-0 overflow-y-auto mt-0 pb-6">
+          <div className="p-4">
+            {investigationId && (
+              <Provenance
+                investigationId={investigationId as string}
+                nodeType={node.nodeType}
+                nodeLabel={node.nodeLabel}
+              />
+            )}
           </div>
         </TabsContent>
 

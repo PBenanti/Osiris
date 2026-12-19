@@ -79,7 +79,7 @@ function FloatingChat() {
                     variant="outline"
                     onClick={toggleChat}
                   >
-                    <img src="/logo.svg" alt="Flowsint" className="h-8 w-8 object-contain" />
+                    <img src="/logo.svg" alt="Osiris" className="h-8 w-8 object-contain" />
                   </Button>
                 </div>
               </TooltipTrigger>
@@ -167,7 +167,7 @@ function FloatingChat() {
                                 <div className="relative bg-linear-to-br from-primary/10 to-primary/5 rounded-full p-4 border border-primary/20">
                                   <img
                                     src="/logo.svg"
-                                    alt="Flowsint"
+                                    alt="Osiris"
                                     className="h-12 w-12 object-contain"
                                   />
                                 </div>

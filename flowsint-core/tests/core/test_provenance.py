@@ -150,3 +150,48 @@ def test_a_recording_failure_does_not_stop_the_enricher(world, monkeypatch):
 
     assert graph.create_node_from_flowsint_type.call_count == 3
     assert enricher_base.Logger.error.called
+
+
+def test_expiry_clears_the_graph_then_the_case(world):
+    store, session, investigation_id, sketch_id = world
+    case = store.open_case(
+        "Alfa",
+        PURPOSE,
+        date.today() + timedelta(days=30),
+        investigation_id=investigation_id,
+    )
+    _run(sketch_id)
+    cleared = []
+    after_expiry = date.today() + timedelta(days=31)
+
+    purged = provenance.purge_expired_cases(
+        session, clear_graph=cleared.append, today=after_expiry
+    )
+
+    assert purged == [case.id]
+    assert cleared == [sketch_id]
+    assert session.query(Assertion).count() == 0
+    assert session.query(Source).count() == 0
+
+
+def test_a_graph_failure_leaves_the_case_for_the_next_run(world):
+    store, session, investigation_id, sketch_id = world
+    case = store.open_case(
+        "Alfa",
+        PURPOSE,
+        date.today() + timedelta(days=30),
+        investigation_id=investigation_id,
+    )
+    _run(sketch_id)
+    case_id = case.id
+
+    def broken(_sketch_id):
+        raise RuntimeError("neo4j down")
+
+    purged = provenance.purge_expired_cases(
+        session, clear_graph=broken, today=date.today() + timedelta(days=31)
+    )
+
+    assert purged == []
+    assert session.query(Assertion).filter_by(case_id=case_id).count() > 0
+    assert store.get_case(case_id).status.value == "open"
