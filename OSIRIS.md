@@ -19,6 +19,19 @@ Il primo avvio costruisce le immagini e richiede alcuni minuti; poi l'interfacci
 Lo script genera `.env` con segreti casuali al primo avvio. Il file non va
 caricato su GitHub (è già escluso).
 
+## Avvio su GitHub Codespaces
+
+Dalla pagina del repository: Code → Codespaces → Create codespace on main.
+L'ambiente chiede una macchina da 4 core e 16 GB e, a ogni avvio, lancia
+`./osiris.sh`, che genera `.env` e avvia i servizi. Quando sono pronti, la
+porta 5173 compare nella scheda Ports: da lì si apre l'interfaccia. La porta
+resta privata, legata all'account GitHub.
+
+In questa modalità l'interfaccia chiama `/api` sulla propria origine e il
+server di sviluppo inoltra le richieste al servizio `api`.
+
+Lo stesso script avvia Osiris su Linux e macOS: `./osiris.sh`, `./osiris.sh stop`.
+
 ## Che cosa cambia rispetto a Flowsint
 
 - **Tolti** gli arricchitori che cercano username e account social, operatori

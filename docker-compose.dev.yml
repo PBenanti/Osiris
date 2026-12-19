@@ -162,7 +162,9 @@ services:
       - ./flowsint-app:/app
       - /app/node_modules
     environment:
-      - VITE_API_URL=${VITE_API_URL}
+      - VITE_API_URL=${VITE_API_URL:-}
+      - API_PROXY_TARGET=${API_PROXY_TARGET:-}
+      - DEV_ALLOWED_HOSTS=${DEV_ALLOWED_HOSTS:-}
       # vite.config.ts sets server.open: true. This container is headless and
       # node:24-alpine ships no xdg-open, so every start logs
       # "Error: spawn xdg-open ENOENT". BROWSER=none makes Vite skip the

@@ -6,7 +6,13 @@ import { resolve } from 'path'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const apiUrl = env.VITE_API_URL
+  // Osiris: dietro un inoltro di porta (Codespaces) il browser non raggiunge
+  // l'API direttamente. Lì VITE_API_URL resta vuoto, così il client chiama
+  // /api sulla stessa origine, e il proxy punta al servizio interno.
+  const apiUrl = env.API_PROXY_TARGET || env.VITE_API_URL
+  const allowedHosts = env.DEV_ALLOWED_HOSTS
+    ? env.DEV_ALLOWED_HOSTS.split(',').map((h) => h.trim())
+    : undefined
 
   return {
     plugins: [
@@ -37,6 +43,7 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       open: true,
+      allowedHosts,
       proxy: {
         '/api': {
           target: apiUrl,
