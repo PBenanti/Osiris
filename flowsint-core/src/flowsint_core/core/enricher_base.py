@@ -1,11 +1,13 @@
 import asyncio
 from abc import ABC, abstractmethod
+from contextlib import contextmanager
 from typing import Any, Dict, List, Optional, Type
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError, create_model
 from pydantic.config import ConfigDict
 
 from flowsint_types import FlowsintType
+from osiris_core import Kind, Reliability
 
 from ..utils import resolve_type
 from .graph import GraphService, create_graph_service
@@ -467,6 +469,44 @@ class Enricher(ABC):
             if recorder_session is not None:
                 recorder_session.close()
 
+    @contextmanager
+    def evidence(
+        self,
+        url: str,
+        content: bytes,
+        *,
+        publisher: str = "",
+        license: str = "",
+        reliability: Reliability = Reliability.F,
+    ):
+        """Osiris: nodi e relazioni creati nel blocco vengono attribuiti alla
+        risposta grezza `content` ottenuta da `url`, che viene archiviata.
+        Senza caso aperto il blocco gira comunque, senza registrare nulla."""
+        if self._recorder is None:
+            yield
+            return
+        try:
+            scope = self._recorder.evidence(
+                url,
+                content,
+                publisher=publisher,
+                license=license,
+                reliability=reliability,
+            )
+            scope.__enter__()
+        except Exception as e:
+            self._recorder = None
+            Logger.error(
+                self.sketch_id,
+                {"message": f"Osiris: provenienza non registrata: {str(e)}"},
+            )
+            yield
+            return
+        try:
+            yield
+        finally:
+            scope.__exit__(None, None, None)
+
     def _record(self, action) -> None:
         """Scrive nel registro Osiris senza che un suo errore fermi la raccolta:
         l'errore va nel log dello sketch e il registro si chiude per questa
@@ -509,6 +549,7 @@ class Enricher(ABC):
         from_obj: BaseModel,
         to_obj: BaseModel,
         rel_label: str = "IS_RELATED_TO",
+        hypothesis: bool = False,
     ) -> None:
         """
         Create a relationship between two nodes.
@@ -527,7 +568,8 @@ class Enricher(ABC):
         self._graph_service.create_relationship(
             from_obj=from_obj, to_obj=to_obj, rel_label=rel_label
         )
-        self._record(lambda r: r.relationship(from_obj, to_obj, rel_label))
+        kind = Kind.HYPOTHESIS if hypothesis else Kind.FACT
+        self._record(lambda r: r.relationship(from_obj, to_obj, rel_label, kind))
 
     def log_graph_message(self, message: str) -> None:
         """

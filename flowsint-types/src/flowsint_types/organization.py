@@ -20,6 +20,63 @@ class Organization(FlowsintType):
         json_schema_extra={"primary": True},
     )
 
+    # Osiris: identità giuridica indipendente dal paese (registro LEI di GLEIF)
+    lei: Optional[str] = Field(
+        None, description="Legal Entity Identifier (ISO 17442)", title="LEI"
+    )
+    jurisdiction: Optional[str] = Field(
+        None, description="Jurisdiction of legal formation", title="Jurisdiction"
+    )
+    country: Optional[str] = Field(
+        None, description="Country of the legal address", title="Country"
+    )
+    legal_form: Optional[str] = Field(
+        None, description="Legal form code (ISO 20275 ELF)", title="Legal Form"
+    )
+    entity_status: Optional[str] = Field(
+        None, description="Operational status of the entity", title="Entity Status"
+    )
+    legal_address: Optional[str] = Field(
+        None, description="Registered legal address", title="Legal Address"
+    )
+    headquarters_address: Optional[str] = Field(
+        None, description="Headquarters address", title="Headquarters Address"
+    )
+    registration_authority: Optional[str] = Field(
+        None,
+        description="Business registry the entity is registered at",
+        title="Registration Authority",
+    )
+    registration_number: Optional[str] = Field(
+        None,
+        description="Identifier in that business registry",
+        title="Registration Number",
+    )
+    founded: Optional[str] = Field(
+        None, description="Date the entity was created", title="Founded"
+    )
+    lei_status: Optional[str] = Field(
+        None, description="Registration status of the LEI", title="LEI Status"
+    )
+    lei_corroboration: Optional[str] = Field(
+        None,
+        description="How far the LEI record was corroborated by the issuer",
+        title="LEI Corroboration",
+    )
+    lei_last_update: Optional[str] = Field(
+        None, description="Last update of the LEI record", title="LEI Last Update"
+    )
+    direct_parent_exception: Optional[str] = Field(
+        None,
+        description="Reason the entity reports no direct parent",
+        title="Direct Parent Exception",
+    )
+    ultimate_parent_exception: Optional[str] = Field(
+        None,
+        description="Reason the entity reports no ultimate parent",
+        title="Ultimate Parent Exception",
+    )
+
     @model_validator(mode="before")
     @classmethod
     def convert_string_to_dict(cls, data: Any) -> Any:

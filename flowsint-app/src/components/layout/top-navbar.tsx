@@ -54,7 +54,7 @@ export const TopNavbar = memo(() => {
     >
       <div className="flex items-center gap-4">
         <Link to="/dashboard" className="flex items-center">
-          <img src="/logo-wordmark.svg" alt="Osiris" className="h-4" />
+          <img src="/logo-wordmark.svg" alt="Osiris" className="h-6" />
         </Link>
         <div className="hidden lg:flex items-center gap-2">
           {investigationId && <InvestigationSelector />}

@@ -55,8 +55,14 @@ export default function Provenance({ investigationId, nodeType, nodeLabel }: Pro
           </div>
           <div className="break-all text-foreground">{row.value}</div>
           <div className="text-muted-foreground">
-            {row.source_publisher || 'fonte non indicata'} ·{' '}
-            {new Date(row.collected_at).toLocaleString('it-IT')}
+            {row.source_url?.startsWith('https://') ? (
+              <a className="underline" href={row.source_url} target="_blank" rel="noreferrer">
+                {row.source_publisher || 'fonte'}
+              </a>
+            ) : (
+              row.source_publisher || 'fonte non indicata'
+            )}{' '}
+            · {new Date(row.collected_at).toLocaleString('it-IT')}
           </div>
         </li>
       ))}

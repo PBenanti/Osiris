@@ -89,8 +89,9 @@ della fonte. Lo storico di un'entità si legge da
 
 Limiti noti:
 
-- La copia archiviata è ciò che l'arricchitore ha estratto, non la risposta
-  grezza del servizio interrogato.
+- Per gli arricchitori ereditati da Flowsint la copia archiviata è ciò che
+  l'arricchitore ha estratto, non la risposta grezza del servizio; quelli
+  nuovi archiviano la risposta grezza.
 - Le fonti create così hanno affidabilità F (non valutata) e le asserzioni
   confidenza 1: la valutazione va ancora introdotta.
 - Dopo la cancellazione a scadenza l'indagine resta, vuota, con il caso
@@ -107,6 +108,29 @@ com'è e si riprova il giorno dopo.
 
 Nello sketch, la scheda «Fonti» del pannello di un nodo mostra lo storico
 dell'entità: ogni dato, la raccolta che lo sostiene e quando è stato raccolto.
+
+## Modulo 1: organizzazioni
+
+Prima fonte collegata: il registro LEI di [GLEIF](https://www.gleif.org/)
+(API pubblica, senza chiave, dati CC0).
+
+| Arricchitore | Da | A |
+| --- | --- | --- |
+| `org_to_lei` | nome di un'organizzazione | le entità giuridiche registrate con quel nome, legate al nodo di partenza da `POSSIBLY_SAME_AS` come **ipotesi** |
+| `org_to_parents` | un'organizzazione con LEI | controllante diretta e ultima dichiarate, oppure il motivo per cui non ne dichiara |
+| `org_to_children` | un'organizzazione con LEI | le entità che la dichiarano come controllante diretta (prime 200) |
+
+Uso tipico: nodo Organization con il nome, `org_to_lei`, scelta dell'entità
+giusta tra i candidati, poi `org_to_parents` e `org_to_children` su quella.
+
+Ogni risposta di GLEIF è archiviata per intero come fonte, con il suo
+indirizzo, e i dati che ne derivano le sono attribuiti: nella scheda «Fonti»
+il nome della fonte è un collegamento alla chiamata originale. Affidabilità
+assegnata: B; il livello di corroborazione dichiarato da GLEIF è una proprietà
+del nodo.
+
+Da ricordare: le controllanti di GLEIF sono quelle del **consolidamento
+contabile** dichiarate dall'entità stessa, non la titolarità effettiva.
 
 ## Test
 

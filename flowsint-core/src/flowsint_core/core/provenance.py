@@ -15,13 +15,15 @@ import json
 import logging
 import os
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date
 from typing import Any, Callable, Optional
 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from osiris_core import CaseNotCollectable, Store
+from osiris_core import CaseNotCollectable, Kind, Reliability, Store
 
 from .logger import Logger
 from .models import Sketch
@@ -60,8 +62,9 @@ class Recorder:
         self._store = store
         self._case_id = case_id
         self._module = module
-        self._seen: set[tuple[str, str, str]] = set()
+        self._seen: set[tuple[str, str, str, str]] = set()
         self._produced: list[dict[str, Any]] = []
+        self._evidence = None
         self._source = store.add_source(
             case_id,
             f"osiris:enricher/{module}?scan={scan_id}",
@@ -69,14 +72,45 @@ class Recorder:
             media_type="application/json",
         )
 
-    def _assert(self, eid: str, schema: str, prop: str, value: str) -> None:
-        key = (eid, prop, value)
+    def _assert(
+        self, eid: str, schema: str, prop: str, value: str, kind: Kind = Kind.FACT
+    ) -> None:
+        source = self._evidence or self._source
+        key = (eid, prop, value, source.id)
         if key in self._seen:
             return
         self._seen.add(key)
         self._store.assert_(
-            self._case_id, eid, schema, prop, value, source_id=self._source.id
+            self._case_id, eid, schema, prop, value, source_id=source.id, kind=kind
         )
+
+    @contextmanager
+    def evidence(
+        self,
+        url: str,
+        content: bytes,
+        *,
+        publisher: str = "",
+        license: str = "",
+        reliability: Reliability = Reliability.F,
+        media_type: str = "application/json",
+    ) -> Iterator[None]:
+        """Attribuisce ciò che viene creato nel blocco a un documento preciso:
+        la risposta grezza di un servizio, archiviata con il suo indirizzo."""
+        previous = self._evidence
+        self._evidence = self._store.add_source(
+            self._case_id,
+            url,
+            content,
+            publisher=publisher,
+            license=license,
+            reliability=reliability,
+            media_type=media_type,
+        )
+        try:
+            yield
+        finally:
+            self._evidence = previous
 
     def node(self, obj: BaseModel) -> None:
         eid = entity_id(obj)
@@ -86,10 +120,16 @@ class Recorder:
         for prop, value in _scalars("", data):
             self._assert(eid, schema, prop, value)
 
-    def relationship(self, from_obj: BaseModel, to_obj: BaseModel, label: str) -> None:
+    def relationship(
+        self,
+        from_obj: BaseModel,
+        to_obj: BaseModel,
+        label: str,
+        kind: Kind = Kind.FACT,
+    ) -> None:
         src, dst = entity_id(from_obj), entity_id(to_obj)
         self._produced.append({"from": src, "to": dst, "relationship": label})
-        self._assert(src, from_obj.__class__.__name__, f"rel:{label}", dst)
+        self._assert(src, from_obj.__class__.__name__, f"rel:{label}", dst, kind)
 
     def finish(self) -> None:
         """Archivia la copia dell'esecuzione. Senza prodotti non archivia nulla."""

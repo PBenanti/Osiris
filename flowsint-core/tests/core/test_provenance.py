@@ -16,7 +16,7 @@ from flowsint_core.core.enricher_base import Enricher
 from flowsint_core.core.models import Base, Investigation, Sketch
 from flowsint_types.domain import Domain
 from flowsint_types.ip import Ip
-from osiris_core import Store
+from osiris_core import Kind, Reliability, Store
 from osiris_core.models import Assertion, Source
 from osiris_core.models import Base as OsirisBase
 
@@ -195,3 +195,60 @@ def test_a_graph_failure_leaves_the_case_for_the_next_run(world):
     assert purged == []
     assert session.query(Assertion).filter_by(case_id=case_id).count() > 0
     assert store.get_case(case_id).status.value == "open"
+
+
+class Lookup(DomainToIp):
+    """An enricher that attributes what it finds to the raw reply it got."""
+
+    async def scan(self, data):
+        for domain in data:
+            with self.evidence(
+                "https://registry.example/api?q=example.org",
+                b'{"raw": "reply"}',
+                publisher="Registry",
+                license="CC0 1.0",
+                reliability=Reliability.B,
+            ):
+                ip = Ip(address="93.184.216.34")
+                self.create_node(ip)
+                self.create_relationship(domain, ip, "MAYBE", hypothesis=True)
+            self.create_node(domain)
+        return []
+
+
+def test_evidence_attributes_assertions_to_the_archived_reply(world):
+    store, session, investigation_id, sketch_id = world
+    case = store.open_case(
+        "Alfa",
+        PURPOSE,
+        date.today() + timedelta(days=30),
+        investigation_id=investigation_id,
+    )
+
+    enricher = Lookup(sketch_id, "scan-1", graph_service=MagicMock())
+    asyncio.run(enricher.execute(["example.org"]))
+
+    reply = session.query(Source).filter_by(publisher="Registry").one()
+    assert reply.url == "https://registry.example/api?q=example.org"
+    assert reply.reliability is Reliability.B and reply.license == "CC0 1.0"
+    assert store.read_archived(reply) == b'{"raw": "reply"}'
+
+    rows = session.query(Assertion).filter_by(case_id=case.id).all()
+    by_source = {(a.entity_id, a.prop): a for a in rows}
+    assert by_source[("ip:93.184.216.34", "address")].source_id == reply.id
+    link = by_source[("domain:example.org", "rel:MAYBE")]
+    assert link.source_id == reply.id and link.kind is Kind.HYPOTHESIS
+    # outside the block, the run itself is the source again
+    assert by_source[("domain:example.org", "domain")].source_id != reply.id
+
+
+def test_evidence_is_a_no_op_without_a_case(world):
+    _, session, _, sketch_id = world
+    graph = MagicMock()
+
+    asyncio.run(
+        Lookup(sketch_id, "scan-1", graph_service=graph).execute(["example.org"])
+    )
+
+    assert graph.create_node_from_flowsint_type.call_count == 2
+    assert session.query(Source).count() == 0
