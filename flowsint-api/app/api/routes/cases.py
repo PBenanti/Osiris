@@ -48,6 +48,27 @@ class CaseRead(BaseModel):
     opened_at: datetime
     retain_until: date
     collectable: bool = False
+    n_assertions: int = 0
+    n_entities: int = 0
+    n_sources: int = 0
+
+
+class AssertionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    entity_id: str
+    schema_name: str = Field(validation_alias="schema")
+    prop: str
+    value: str
+    kind: str
+    confidence: float
+    valid_from: Optional[date]
+    valid_to: Optional[date]
+    collected_at: datetime
+    source_id: Optional[str]
+    source_url: Optional[str] = None
+    source_publisher: Optional[str] = None
 
 
 class AuditRead(BaseModel):
@@ -73,10 +94,12 @@ def _require(db: Session, user: Profile, investigation_id: UUID, action: str) ->
         raise HTTPException(status_code=403, detail="Forbidden")
 
 
-def _read(case) -> CaseRead:
+def _read(case, store: Store) -> CaseRead:
     out = CaseRead.model_validate(case)
     out.status = case.status.value
     out.collectable = case.status.value == "open" and case.retain_until >= date.today()
+    for key, value in store.stats(case.id).items():
+        setattr(out, f"n_{key}", value)
     return out
 
 
@@ -103,7 +126,7 @@ def get_case(
 ):
     _require(db, current_user, investigation_id, "read")
     case = store.case_for_investigation(str(investigation_id))
-    return _read(case) if case else None
+    return _read(case, store) if case else None
 
 
 @router.post("/by-investigation/{investigation_id}", response_model=CaseRead)
@@ -125,7 +148,7 @@ def open_case(
         )
     except OsirisError as e:
         raise HTTPException(status_code=422, detail=str(e))
-    return _read(case)
+    return _read(case, store)
 
 
 def _owned_case(db: Session, store: Store, user: Profile, case_id: str, action: str):
@@ -145,7 +168,7 @@ def close_case(
 ):
     _owned_case(db, store, current_user, case_id, "update")
     store.close_case(case_id)
-    return _read(store.get_case(case_id))
+    return _read(store.get_case(case_id), store)
 
 
 @router.get("/{case_id}/audit", response_model=List[AuditRead])
@@ -157,3 +180,24 @@ def get_audit(
 ):
     _owned_case(db, store, current_user, case_id, "read")
     return store.audit(case_id)
+
+
+@router.get("/{case_id}/assertions", response_model=List[AssertionRead])
+def get_assertions(
+    case_id: str,
+    entity_id: str,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    """Storico di un'entità: ogni asserzione con la fonte che la sostiene."""
+    _owned_case(db, store, current_user, case_id, "read")
+    out = []
+    for a in store.history(case_id, entity_id):
+        row = AssertionRead.model_validate(a)
+        row.kind = a.kind.value
+        if a.source is not None:
+            row.source_url = a.source.url
+            row.source_publisher = a.source.publisher
+        out.append(row)
+    return out

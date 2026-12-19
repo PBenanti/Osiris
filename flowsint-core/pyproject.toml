@@ -6,6 +6,7 @@ authors = [{ name = "dextmorgn", email = "contact@flowsint.io" }]
 requires-python = ">=3.12,<4.0"
 dependencies = [
     "flowsint-enrichers",
+    "osiris-core",
     "pydantic[email]>=2.11.7,<3.0.0",
     "neo4j>=5.0,<6.0",
     "sqlalchemy>=2.0,<3.0",
@@ -52,6 +53,7 @@ packages = ["src/flowsint_core"]
 
 [tool.uv.sources]
 flowsint-enrichers = { workspace = true }
+osiris-core = { workspace = true }
 
 [tool.mypy]
 python_version = "3.11"

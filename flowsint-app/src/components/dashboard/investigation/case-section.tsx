@@ -150,6 +150,10 @@ export function CaseSection({ investigationId, title, canEdit }: CaseSectionProp
             Aperto il {formatDate(current.opened_at)} · conservazione fino al{' '}
             {formatDate(current.retain_until)}
           </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {current.n_assertions} asserzioni su {current.n_entities} entità, da {current.n_sources}{' '}
+            raccolte
+          </p>
         </div>
         <div className="flex shrink-0 gap-2">
           <Button variant="ghost" size="sm" onClick={() => setShowAudit((v) => !v)}>

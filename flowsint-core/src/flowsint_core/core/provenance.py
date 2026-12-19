@@ -1,0 +1,141 @@
+"""Osiris: ciò che un arricchitore scrive nel grafo diventa asserzione con fonte.
+
+Ogni esecuzione apre un `Recorder` legato al caso dell'indagine. Il recorder
+registra una fonte per l'esecuzione, un'asserzione per ogni proprietà di ogni
+nodo creato e una per ogni relazione, e alla fine archivia come copia della
+fonte l'insieme di ciò che l'arricchitore ha prodotto.
+
+Limite noto: la copia archiviata è l'estratto prodotto dall'arricchitore, non
+la risposta grezza del servizio interrogato, che la classe base non vede.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import uuid
+from typing import Any, Callable, Optional
+
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from osiris_core import CaseNotCollectable, Store
+
+from .logger import Logger
+from .models import Sketch
+
+SKIPPED_PROPS = {"nodeLabel"}
+
+
+def entity_id(obj: BaseModel) -> str:
+    label = getattr(obj, "nodeLabel", None) or ""
+    return f"{obj.__class__.__name__.lower()}:{label}"
+
+
+def _scalars(prefix: str, value: Any):
+    """Appiattisce dizionari annidati in coppie (proprietà, valore testuale)."""
+    if value is None or value == "" or value == [] or value == {}:
+        return
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            if key in SKIPPED_PROPS:
+                continue
+            yield from _scalars(f"{prefix}.{key}" if prefix else str(key), inner)
+    elif isinstance(value, list):
+        if all(not isinstance(v, (dict, list)) for v in value):
+            for v in value:
+                yield from _scalars(prefix, v)
+        else:
+            yield prefix, json.dumps(value, ensure_ascii=False, sort_keys=True)
+    else:
+        yield prefix, value if isinstance(value, str) else json.dumps(value)
+
+
+class Recorder:
+    def __init__(self, store: Store, case_id: str, module: str, scan_id: str):
+        self._store = store
+        self._case_id = case_id
+        self._module = module
+        self._seen: set[tuple[str, str, str]] = set()
+        self._produced: list[dict[str, Any]] = []
+        self._source = store.add_source(
+            case_id,
+            f"osiris:enricher/{module}?scan={scan_id}",
+            publisher=module,
+            media_type="application/json",
+        )
+
+    def _assert(self, eid: str, schema: str, prop: str, value: str) -> None:
+        key = (eid, prop, value)
+        if key in self._seen:
+            return
+        self._seen.add(key)
+        self._store.assert_(
+            self._case_id, eid, schema, prop, value, source_id=self._source.id
+        )
+
+    def node(self, obj: BaseModel) -> None:
+        eid = entity_id(obj)
+        schema = obj.__class__.__name__
+        data = obj.model_dump(mode="json", exclude_unset=True)
+        self._produced.append({"entity": eid, "schema": schema, "properties": data})
+        for prop, value in _scalars("", data):
+            self._assert(eid, schema, prop, value)
+
+    def relationship(self, from_obj: BaseModel, to_obj: BaseModel, label: str) -> None:
+        src, dst = entity_id(from_obj), entity_id(to_obj)
+        self._produced.append({"from": src, "to": dst, "relationship": label})
+        self._assert(src, from_obj.__class__.__name__, f"rel:{label}", dst)
+
+    def finish(self) -> None:
+        """Archivia la copia dell'esecuzione. Senza prodotti non archivia nulla."""
+        if not self._produced:
+            return
+        body = json.dumps(
+            {"module": self._module, "produced": self._produced},
+            ensure_ascii=False,
+            sort_keys=True,
+        ).encode()
+        self._store.attach_content(self._source.id, body)
+
+
+def archive_dir() -> str:
+    return os.environ.get("OSIRIS_ARCHIVE_DIR", "osiris-archive")
+
+
+def open_recorder(
+    sketch_id: str,
+    module: str,
+    scan_id: Any,
+    session_factory: Optional[Callable[[], Session]] = None,
+) -> tuple[Optional[Recorder], Optional[Session]]:
+    """Recorder per l'esecuzione, oppure (None, None) se lo sketch non ha un
+    caso aperto: i lanci dall'API sono già filtrati, qui restano i test e le
+    esecuzioni di sistema."""
+    try:
+        sketch_uuid = uuid.UUID(str(sketch_id))
+    except ValueError:
+        return None, None
+    if session_factory is None:
+        from .postgre_db import SessionLocal
+
+        session_factory = SessionLocal
+    session = session_factory()
+    try:
+        sketch = session.get(Sketch, sketch_uuid)
+        if sketch is None or sketch.investigation_id is None:
+            session.close()
+            return None, None
+        store = Store(session=session, archive_dir=archive_dir())
+        case = store.case_for_investigation(str(sketch.investigation_id))
+        if case is None:
+            session.close()
+            return None, None
+        return Recorder(store, case.id, module, str(scan_id)), session
+    except CaseNotCollectable:
+        session.close()
+        return None, None
+    except Exception as e:  # il database non raggiungibile non ferma l'arricchitore
+        session.close()
+        Logger.error(str(sketch_id), {"message": f"Osiris: registro non aperto: {e}"})
+        return None, None

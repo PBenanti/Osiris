@@ -96,3 +96,29 @@ def test_a_stranger_sees_nothing(client, db_session):
         ).status_code
         == 403
     )
+
+
+def test_assertions_are_read_with_their_source(client, db_session):
+    from osiris_core import Store
+
+    headers, url = _seed(db_session)
+    case = client.post(url, json=PAYLOAD, headers=headers).json()
+    store = Store(session=db_session)
+    src = store.add_source(case["id"], "https://example.org/reg", publisher="registro")
+    store.assert_(
+        case["id"], "company:alfa", "Company", "name", "Alfa", source_id=src.id
+    )
+
+    rows = client.get(
+        f"/api/cases/{case['id']}/assertions",
+        params={"entity_id": "company:alfa"},
+        headers=headers,
+    ).json()
+    stats = client.get(url, headers=headers).json()
+
+    assert [(r["prop"], r["value"], r["kind"]) for r in rows] == [
+        ("name", "Alfa", "fact")
+    ]
+    assert rows[0]["source_url"] == "https://example.org/reg"
+    assert rows[0]["schema_name"] == "Company"
+    assert (stats["n_assertions"], stats["n_entities"], stats["n_sources"]) == (1, 1, 1)

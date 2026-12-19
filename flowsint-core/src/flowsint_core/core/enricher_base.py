@@ -10,6 +10,7 @@ from flowsint_types import FlowsintType
 from ..utils import resolve_type
 from .graph import GraphService, create_graph_service
 from .logger import Logger
+from .provenance import Recorder, open_recorder
 from .url_safety import validate_url_safe
 from .vault import VaultProtocol
 
@@ -129,6 +130,8 @@ class Enricher(ABC):
         self.params_schema = params_schema or []
         self.ParamsModel = build_params_model(self.params_schema)
         self.params: Dict[str, Any] = params or {}
+        # Osiris: aperto da execute() quando lo sketch appartiene a un caso.
+        self._recorder: Optional[Recorder] = None
 
         # Initialize graph service (uses singleton connection by default)
         if graph_service:
@@ -430,6 +433,11 @@ class Enricher(ABC):
     async def execute(self, values: List[Any]) -> List[Dict[str, Any]]:
         if self.name() != "enricher_orchestrator":
             Logger.info(self.sketch_id, {"message": f"Enricher {self.name()} started."})
+        recorder_session = None
+        if self.name() != "enricher_orchestrator":
+            self._recorder, recorder_session = open_recorder(
+                self.sketch_id, self.name(), self.scan_id
+            )
         try:
             await self.async_init()
             preprocessed = self.preprocess(values)
@@ -438,6 +446,7 @@ class Enricher(ABC):
 
             # Flush any pending batch operations
             self._graph_service.flush()
+            self._record(lambda r: r.finish())
 
             if self.name() != "enricher_orchestrator":
                 Logger.completed(
@@ -453,6 +462,25 @@ class Enricher(ABC):
                     {"message": f"Enricher {self.name()} errored: {str(e)}"},
                 )
             return []
+        finally:
+            self._recorder = None
+            if recorder_session is not None:
+                recorder_session.close()
+
+    def _record(self, action) -> None:
+        """Scrive nel registro Osiris senza che un suo errore fermi la raccolta:
+        l'errore va nel log dello sketch e il registro si chiude per questa
+        esecuzione, così non resta a metà."""
+        if self._recorder is None:
+            return
+        try:
+            action(self._recorder)
+        except Exception as e:
+            self._recorder = None
+            Logger.error(
+                self.sketch_id,
+                {"message": f"Osiris: provenienza non registrata: {str(e)}"},
+            )
 
     def create_node(self, node_obj: FlowsintType) -> None:
         """
@@ -474,6 +502,7 @@ class Enricher(ABC):
             **properties: Additional node properties or overrides
         """
         self._graph_service.create_node_from_flowsint_type(node_obj=node_obj)
+        self._record(lambda r: r.node(node_obj))
 
     def create_relationship(
         self,
@@ -498,6 +527,7 @@ class Enricher(ABC):
         self._graph_service.create_relationship(
             from_obj=from_obj, to_obj=to_obj, rel_label=rel_label
         )
+        self._record(lambda r: r.relationship(from_obj, to_obj, rel_label))
 
     def log_graph_message(self, message: str) -> None:
         """

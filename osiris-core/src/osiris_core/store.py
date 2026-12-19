@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .models import (
@@ -291,6 +291,21 @@ class Store:
             self._log(s, "core", "add_source", url, case_id)
             return src
 
+    def attach_content(self, source_id: str, content: bytes) -> Source:
+        """Archivia la copia di una fonte registrata prima di averne il contenuto."""
+        with self._tx() as s:
+            src = s.get_one(Source, source_id)
+            if src.sha256:
+                raise OsirisError("Questa fonte ha già una copia archiviata.")
+            self._collectable(s, src.case_id)
+            digest = hashlib.sha256(content).hexdigest()
+            path = self._blob_path(digest)
+            if not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(content)
+            src.sha256 = digest
+            return src
+
     def read_archived(self, source: Source) -> bytes:
         """Restituisce la copia archiviata, dopo averne verificato l'integrità."""
         if not source.sha256:
@@ -364,6 +379,21 @@ class Store:
             s.add(a)
             s.flush()
             return a
+
+    def stats(self, case_id: str) -> dict[str, int]:
+        with self._read() as s:
+            count = lambda col: s.scalar(  # noqa: E731
+                select(func.count(col)).where(col.table.c.case_id == case_id)
+            )
+            return {
+                "assertions": count(Assertion.id),
+                "entities": s.scalar(
+                    select(func.count(func.distinct(Assertion.entity_id))).where(
+                        Assertion.case_id == case_id
+                    )
+                ),
+                "sources": count(Source.id),
+            }
 
     def history(self, case_id: str, entity_id: str) -> list[Assertion]:
         """Tutte le asserzioni su un'entità, in ordine di validità e raccolta."""

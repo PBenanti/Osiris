@@ -10,6 +10,9 @@ export type OsirisCase = {
   opened_at: string
   retain_until: string
   collectable: boolean
+  n_assertions: number
+  n_entities: number
+  n_sources: number
 }
 
 export type AuditEntry = {

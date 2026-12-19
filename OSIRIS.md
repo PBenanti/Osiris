@@ -65,9 +65,30 @@ sospende la raccolta; cancellare l'indagine cancella asserzioni, fonti e copie.
 Rotte: `GET` e `POST /api/cases/by-investigation/{id}`, `POST /api/cases/{id}/close`,
 `GET /api/cases/{id}/audit`. I permessi sono quelli dell'indagine.
 
-Non ancora collegati: le asserzioni e l'archivio delle fonti (gli arricchitori
-scrivono ancora direttamente nel grafo di Flowsint) e la cancellazione
-automatica dei casi scaduti, che per ora va chiamata a mano (`Store.purge_expired`).
+### Provenienza
+
+Quando un arricchitore gira su uno sketch la cui indagine ha un caso aperto,
+ogni nodo che crea produce un'asserzione per proprietà e ogni relazione
+un'asserzione `rel:<TIPO>`, tutte legate a una fonte che rappresenta quella
+esecuzione. A fine esecuzione l'estratto prodotto viene archiviato come copia
+della fonte. Lo storico di un'entità si legge da
+`GET /api/cases/{id}/assertions?entity_id=domain:example.org`.
+
+Limiti noti:
+
+- La copia archiviata è ciò che l'arricchitore ha estratto, non la risposta
+  grezza del servizio interrogato.
+- Le fonti create così hanno affidabilità F (non valutata) e le asserzioni
+  confidenza 1: la valutazione va ancora introdotta.
+- Il grafo di Flowsint (Neo4j) resta la vista principale e non viene toccato
+  dalla cancellazione a scadenza: questa elimina asserzioni, fonti e copie.
+- Un errore nella registrazione non ferma l'arricchitore: finisce nel log
+  dello sketch e per quell'esecuzione il nodo resta nel grafo senza asserzione.
+- I tipi di entità sono ancora quelli di Flowsint. FollowTheMoney 4.13 richiede
+  la libreria nativa ICU (pyicu), da aggiungere all'immagine Docker: rinviato.
+
+I casi scaduti vengono cancellati una volta al giorno dal worker Celery
+(avviato con `-B`).
 
 ## Test
 
@@ -76,6 +97,6 @@ automatica dei casi scaduti, che per ora va chiamata a mano (`Store.purge_expire
 
 ## Prossimi passi
 
-1. Far scrivere agli arricchitori asserzioni con fonte, e pianificare la cancellazione dei casi scaduti.
+1. Estendere la cancellazione a scadenza al grafo; valutazione di fonti e confidenza; copia della risposta grezza.
 2. Sostituire i tipi di entità con lo schema FollowTheMoney e togliere i tipi residui fuori perimetro (Phone, Username, SocialAccount, Credential, Leak, Breach, CreditCard, BankAccount, Gravatar).
 3. Modulo 1: OpenCorporates, GLEIF, OpenSanctions, TED, ANAC.
