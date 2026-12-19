@@ -6,6 +6,7 @@
 
 import json
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode
 
@@ -104,6 +105,34 @@ class WikidataTool(_Base):
         raw = json.dumps({"search": found.data, "entities": items.data}).encode()
         return Reply(url=items.url, raw=raw, data=ordered)
 
+    def entities(
+        self, ids: List[str], language: str = "it", props: str = "labels|claims"
+    ) -> Reply:
+        """Legge fino a 50 schede per identificativo."""
+        ids = list(dict.fromkeys(ids))[:50]
+        reply = _get(
+            f"{self.API}?"
+            + urlencode(
+                {
+                    "action": "wbgetentities",
+                    "ids": "|".join(ids),
+                    "props": props,
+                    "languages": f"{language}|en",
+                    "format": "json",
+                }
+            )
+        )
+        found = (reply.data or {}).get("entities", {})
+        return Reply(
+            url=reply.url,
+            raw=reply.raw,
+            data={
+                q: found[q]
+                for q in ids
+                if "missing" not in found.get(q, {"missing": 1})
+            },
+        )
+
 
 def _values(entity: Dict[str, Any], prop: str) -> List[Any]:
     out = []
@@ -166,6 +195,99 @@ def wikidata_fields(
         "wikidata_headquarters": ", ".join(_ids(entity, P_HQ)) or None,
     }
     return {k: v for k, v in fields.items() if v}
+
+
+# ---- Wikidata: cariche -----------------------------------------------------
+
+# Dichiarazioni della scheda di un ente che nominano chi vi ricopre un ruolo.
+ROLES = {
+    "P169": "CHIEF_EXECUTIVE_OF",
+    "P488": "CHAIRS",
+    "P3320": "BOARD_MEMBER_OF",
+    "P1037": "DIRECTS",
+    "P6": "HEADS_GOVERNMENT_OF",
+    "P112": "FOUNDED",
+}
+P_POSITION, P_START, P_END = "P39", "P580", "P582"
+
+
+@dataclass
+class Tenure:
+    """Una carica: chi o che cosa (identificativo), in quale ruolo, quando."""
+
+    qid: str
+    role: str
+    start: Optional[date] = None
+    end: Optional[date] = None
+
+
+def _day(value: Any, closing: bool = False) -> Optional[date]:
+    """Una data di Wikidata. Quando è noto solo l'anno (o il mese) l'inizio è
+    riportato al primo giorno e la fine all'ultimo."""
+    if not isinstance(value, dict) or not value.get("time"):
+        return None
+    stamp, precision = value["time"], value.get("precision", 11)
+    if not stamp.startswith("+") or precision < 9:
+        return None
+    try:
+        year, month, day = int(stamp[1:5]), int(stamp[6:8]), int(stamp[9:11])
+        if precision == 9:
+            return date(year, 12, 31) if closing else date(year, 1, 1)
+        if precision == 10:
+            if not closing:
+                return date(year, month, 1)
+            following = date(year + month // 12, month % 12 + 1, 1)
+            return date.fromordinal(following.toordinal() - 1)
+        return date(year, month, day)
+    except ValueError:
+        return None
+
+
+def _qualifier(
+    claim: Dict[str, Any], prop: str, closing: bool = False
+) -> Optional[date]:
+    for snak in (claim.get("qualifiers") or {}).get(prop, []):
+        found = _day((snak.get("datavalue") or {}).get("value"), closing)
+        if found:
+            return found
+    return None
+
+
+def _tenures(entity: Dict[str, Any], prop: str, role: str) -> List[Tenure]:
+    out = []
+    for claim in (entity.get("claims") or {}).get(prop, []):
+        if claim.get("rank") == "deprecated":
+            continue
+        value = ((claim.get("mainsnak") or {}).get("datavalue") or {}).get("value")
+        if isinstance(value, dict) and value.get("id"):
+            out.append(
+                Tenure(
+                    qid=value["id"],
+                    role=role,
+                    start=_qualifier(claim, P_START),
+                    end=_qualifier(claim, P_END, closing=True),
+                )
+            )
+    return out
+
+
+def wikidata_officers(entity: Dict[str, Any]) -> List[Tenure]:
+    """Chi ricopre o ha ricoperto un ruolo nell'ente, secondo la sua scheda."""
+    return [t for prop, role in ROLES.items() for t in _tenures(entity, prop, role)]
+
+
+def wikidata_offices(entity: Dict[str, Any]) -> List[Tenure]:
+    """Le cariche ricoperte secondo la scheda di una persona. Si legge solo
+    questa dichiarazione: il resto della scheda non entra nel caso."""
+    return _tenures(entity, P_POSITION, "HELD_OFFICE")
+
+
+def is_human(entity: Dict[str, Any]) -> bool:
+    return Q_HUMAN in _ids(entity, P_INSTANCE)
+
+
+def label(entity: Dict[str, Any], language: str = "it") -> Optional[str]:
+    return _local(entity, "labels", language)
 
 
 # ---- GDELT -----------------------------------------------------------------

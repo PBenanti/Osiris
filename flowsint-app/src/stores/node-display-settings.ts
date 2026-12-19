@@ -10,6 +10,8 @@ export type ItemType =
   | 'username'
   | 'organization'
   | 'tender'
+  | 'officeholder'
+  | 'publicoffice'
   | 'individual'
   | 'socialaccount'
   | 'asn'
@@ -53,6 +55,8 @@ export const ITEM_TYPES: ItemType[] = [
   'username',
   'organization',
   'tender',
+  'officeholder',
+  'publicoffice',
   'individual',
   'socialaccount',
   'asn',
@@ -98,6 +102,8 @@ export const TYPE_TO_ICON: Record<string, keyof typeof LucideIcons> = {
   username: 'UserPlus',
   organization: 'Building2',
   tender: 'Gavel',
+  officeholder: 'UserCheck',
+  publicoffice: 'Landmark',
   individual: 'User',
   socialaccount: 'Share2',
   asn: 'Network',
@@ -143,6 +149,8 @@ const DEFAULT_COLORS: Record<ItemType, string> = {
   username: '#8B83C1', // pervenche
   organization: '#BCA18A', // taupe clair
   tender: '#C8963E', // oro
+  officeholder: '#7A9CC6', // azzurro polvere
+  publicoffice: '#8E7CC3', // viola istituzionale
   individual: '#4C8EDA', // bleu moyen
   socialaccount: '#A76DAA', // mauve
   asn: '#D97474', // pêche rosée

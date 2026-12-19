@@ -36,6 +36,7 @@ from .organization import Organization
 from .phone import Phone
 from .phrase import Phrase
 from .port import Port
+from .public_role import Officeholder, PublicOffice
 from .registry import TYPE_REGISTRY, flowsint_type, get_type, load_all_types
 from .reputation_score import ReputationScore
 from .risk_profile import RiskProfile
@@ -81,6 +82,8 @@ __all__ = [
     "Message",
     "Organization",
     "Tender",
+    "Officeholder",
+    "PublicOffice",
     "Phone",
     "Phrase",
     "Port",
@@ -122,6 +125,8 @@ TYPE_TO_MODEL: Dict[str, Type[BaseModel]] = {
     "username": Username,
     "organization": Organization,
     "tender": Tender,
+    "officeholder": Officeholder,
+    "publicoffice": PublicOffice,
     "individual": Individual,
     "socialaccount": SocialAccount,
     "asn": ASN,

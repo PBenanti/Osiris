@@ -395,3 +395,56 @@ def test_a_watch_survives_errors_and_stops_with_the_case(world):
     skipped = monitor.run_watch(session, watch.id, broken)
     assert "skipped" in skipped
     assert monitor.run_watch(session, "missing")["skipped"]
+
+
+def test_a_role_keeps_its_period_and_enters_the_timeline(world):
+    from flowsint_types.organization import Organization
+    from flowsint_types.public_role import Officeholder
+    from osiris_core.report import timeline
+
+    class OrgToOfficers(DomainToIp):
+        InputType = Organization
+        OutputType = Officeholder
+
+        @classmethod
+        def name(cls) -> str:
+            return "org_to_officers"
+
+        @classmethod
+        def key(cls) -> str:
+            return "name"
+
+        async def scan(self, data):
+            holder = Officeholder(name="Anna Rossi")
+            self.create_node(holder)
+            for start, end in (
+                (date(2014, 5, 9), date(2017, 5, 8)),
+                (date(2020, 1, 1), None),
+                (date(2020, 1, 1), None),
+            ):
+                self.create_relationship(
+                    holder, data[0], "CHAIRS", valid_from=start, valid_to=end
+                )
+            return []
+
+    store, session, investigation_id, sketch_id = world
+    case = store.open_case(
+        "Alfa",
+        PURPOSE,
+        date.today() + timedelta(days=30),
+        investigation_id=investigation_id,
+    )
+
+    enricher = OrgToOfficers(sketch_id, "scan-1", graph_service=MagicMock())
+    asyncio.run(enricher.execute(["Alfa"]))
+
+    terms = sorted(
+        (a.valid_from, a.valid_to)
+        for a in session.query(Assertion).filter_by(case_id=case.id, prop="rel:CHAIRS")
+    )
+    assert terms == [(date(2014, 5, 9), date(2017, 5, 8)), (date(2020, 1, 1), None)]
+    events = [(e.day, e.what) for e in timeline(store, case.id)]
+    assert events == [
+        ("2014-05-09", "presidente di → Alfa"),
+        ("2020-01-01", "presidente di → Alfa"),
+    ]

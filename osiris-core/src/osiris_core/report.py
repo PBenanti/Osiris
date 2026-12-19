@@ -128,6 +128,13 @@ REL = {
     "NAMED_IN": "nominata in",
     "HAS_SUBDOMAIN": "sottodominio",
     "REGISTERED_THROUGH": "registrato tramite",
+    "CHIEF_EXECUTIVE_OF": "amministratore delegato di",
+    "CHAIRS": "presidente di",
+    "BOARD_MEMBER_OF": "nel consiglio di",
+    "DIRECTS": "direttore di",
+    "HEADS_GOVERNMENT_OF": "a capo del governo di",
+    "FOUNDED": "fondatore di",
+    "HELD_OFFICE": "in carica come",
 }
 ACTION = {
     "open_case": "caso aperto",

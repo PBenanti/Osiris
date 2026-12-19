@@ -282,6 +282,8 @@ class TypeRegistryService(BaseService):
                 "children": [
                     ("Organization", "name", None),
                     ("Tender", "publication_number", "tender"),
+                    ("Officeholder", "name", "officeholder"),
+                    ("PublicOffice", "name", "publicoffice"),
                 ],
             },
             {

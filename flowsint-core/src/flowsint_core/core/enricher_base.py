@@ -1,6 +1,7 @@
 import asyncio
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
+from datetime import date
 from typing import Any, Dict, List, Optional, Type
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError, create_model
@@ -550,6 +551,8 @@ class Enricher(ABC):
         to_obj: BaseModel,
         rel_label: str = "IS_RELATED_TO",
         hypothesis: bool = False,
+        valid_from: Optional[date] = None,
+        valid_to: Optional[date] = None,
     ) -> None:
         """
         Create a relationship between two nodes.
@@ -569,7 +572,15 @@ class Enricher(ABC):
             from_obj=from_obj, to_obj=to_obj, rel_label=rel_label
         )
         kind = Kind.HYPOTHESIS if hypothesis else Kind.FACT
-        self._record(lambda r: r.relationship(from_obj, to_obj, rel_label, kind))
+        if valid_from or valid_to:
+            # Osiris: il periodo vive nell'asserzione, non sull'arco del grafo.
+            self._record(
+                lambda r: r.relationship(
+                    from_obj, to_obj, rel_label, kind, valid_from, valid_to
+                )
+            )
+        else:
+            self._record(lambda r: r.relationship(from_obj, to_obj, rel_label, kind))
 
     def log_graph_message(self, message: str) -> None:
         """

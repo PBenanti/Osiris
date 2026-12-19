@@ -319,6 +319,34 @@ Il rapporto è un'esposizione ordinata dei dati, non un testo argomentato.
 Proprietà e relazioni note compaiono in italiano; quelle non ancora tradotte
 restano con il nome tecnico.
 
+## Persone nel ruolo pubblico
+
+Una persona fisica entra nel caso solo come titolare di una carica presso un
+ente indagato. Due tipi nuovi lo impongono nella struttura dei dati:
+`Officeholder` ha nome, identificativo della scheda e fonte, e nessun campo
+per nascita, residenza, famiglia, recapiti; `PublicOffice` è la carica.
+
+- `org_to_officers`: dalla scheda Wikidata dell'ente legge amministratore
+  delegato, presidente, consiglieri, direttore, capo del governo, fondatore,
+  con inizio e fine di ciascun incarico. Richiede che il nodo abbia già la
+  sua scheda (`org_to_wikidata`, poi rilancio sul nodo che corrisponde): per
+  somiglianza di nome non si attribuiscono persone a un ente.
+- `officeholder_to_offices`: dalla scheda del titolare legge le sole cariche
+  ricoperte, con il periodo. Su un nodo creato a mano con il solo nome
+  procede soltanto se una e una sola persona con quel nome risulta aver
+  ricoperto cariche; altrimenti non attribuisce nulla e lo scrive nel log.
+
+Il periodo è registrato nell'asserzione (non sull'arco del grafo) e porta la
+carica nella cronologia e nel rapporto. Quando la fonte conosce solo l'anno,
+l'inizio è riportato al 1° gennaio e la fine al 31 dicembre.
+
+Wikidata è compilata da volontari (affidabilità C): le cariche vanno
+riscontrate sulla fonte primaria (registro delle imprese, sito
+dell'istituzione). I dati aperti di Camera, Senato e Parlamento europeo non
+sono ancora interrogati direttamente. Il tipo `Individual` ereditato da
+Flowsint, con i suoi campi anagrafici, resta nello schema ma nessun modulo di
+Osiris lo produce.
+
 ## Assistente d'indagine (modello locale)
 
 «Assistente» nel riquadro del caso fa leggere le asserzioni a un modello

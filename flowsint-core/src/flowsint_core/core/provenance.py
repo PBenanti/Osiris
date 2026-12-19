@@ -62,7 +62,7 @@ class Recorder:
         self._store = store
         self._case_id = case_id
         self._module = module
-        self._seen: set[tuple[str, str, str, str]] = set()
+        self._seen: set[tuple] = set()
         self._produced: list[dict[str, Any]] = []
         self._evidence = None
         self._source = store.add_source(
@@ -73,15 +73,30 @@ class Recorder:
         )
 
     def _assert(
-        self, eid: str, schema: str, prop: str, value: str, kind: Kind = Kind.FACT
+        self,
+        eid: str,
+        schema: str,
+        prop: str,
+        value: str,
+        kind: Kind = Kind.FACT,
+        valid_from: Optional[date] = None,
+        valid_to: Optional[date] = None,
     ) -> None:
         source = self._evidence or self._source
-        key = (eid, prop, value, source.id)
+        key = (eid, prop, value, source.id, valid_from, valid_to)
         if key in self._seen:
             return
         self._seen.add(key)
         self._store.assert_(
-            self._case_id, eid, schema, prop, value, source_id=source.id, kind=kind
+            self._case_id,
+            eid,
+            schema,
+            prop,
+            value,
+            source_id=source.id,
+            kind=kind,
+            valid_from=valid_from,
+            valid_to=valid_to,
         )
 
     @contextmanager
@@ -126,10 +141,25 @@ class Recorder:
         to_obj: BaseModel,
         label: str,
         kind: Kind = Kind.FACT,
+        valid_from: Optional[date] = None,
+        valid_to: Optional[date] = None,
     ) -> None:
         src, dst = entity_id(from_obj), entity_id(to_obj)
-        self._produced.append({"from": src, "to": dst, "relationship": label})
-        self._assert(src, from_obj.__class__.__name__, f"rel:{label}", dst, kind)
+        produced = {"from": src, "to": dst, "relationship": label}
+        if valid_from:
+            produced["from_date"] = valid_from.isoformat()
+        if valid_to:
+            produced["to_date"] = valid_to.isoformat()
+        self._produced.append(produced)
+        self._assert(
+            src,
+            from_obj.__class__.__name__,
+            f"rel:{label}",
+            dst,
+            kind,
+            valid_from,
+            valid_to,
+        )
 
     def finish(self) -> None:
         """Archivia la copia dell'esecuzione. Senza prodotti non archivia nulla."""
