@@ -150,6 +150,40 @@ del nodo.
 Da ricordare: le controllanti di GLEIF sono quelle del **consolidamento
 contabile** dichiarate dall'entità stessa, non la titolarità effettiva.
 
+## Documenti
+
+Dal riquadro del caso, «Carica un documento» accetta PDF, DOCX, TXT, MD e HTML
+fino a 25 MB. Il file viene archiviato per intero come fonte del caso e letto
+pagina per pagina; ciò che vi si riconosce diventa asserzione, con la pagina e
+il passo del testo in cui compare. Scegliendo uno sketch, il documento e le
+entità riconosciute compaiono anche nel grafo, legati da `MENTIONS`.
+
+Il riconoscimento è a regole:
+
+| Che cosa | Come |
+| --- | --- |
+| Organizzazioni | solo quelle con una forma giuridica nel nome (S.p.A., S.r.l., GmbH, AG, SE, Ltd, LLC, Inc., SA, BV…) |
+| Domini | nomi con dominio nazionale di due lettere o uno dei più comuni generici |
+| Indirizzi IP | IPv4 validi |
+| Date | `2024-03-12`, `12/03/2024`, `12 marzo 2024`, `March 12, 2024`; registrate come proprietà del documento |
+
+Limiti: enti senza forma giuridica nel nome (ministeri, fondazioni, «Banca
+d'Italia») non vengono riconosciuti; i PDF fatti di sole immagini non hanno
+testo da leggere (manca l'OCR); le persone fisiche non vengono estratte, per
+scelta. API: `POST /api/cases/{id}/documents`.
+
+## Rapporto
+
+«Rapporto DOCX» nel riquadro del caso scarica un documento Word (A4, Garamond,
+giustificato) con: finalità e perimetro, metodo, entità raggruppate per tipo,
+elenco delle fonti e registro delle interrogazioni. Ogni gruppo di dati porta
+in nota a piè di pagina la fonte da cui proviene, con data di consultazione,
+affidabilità e impronta della copia archiviata. Inferenze e ipotesi sono
+marcate come tali. API: `GET /api/cases/{id}/report`.
+
+Il rapporto è un'esposizione ordinata dei dati, non un testo argomentato: le
+proprietà compaiono con i loro nomi tecnici.
+
 ## Test
 
     uv sync --all-packages --all-groups

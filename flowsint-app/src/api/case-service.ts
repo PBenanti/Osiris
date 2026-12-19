@@ -1,4 +1,7 @@
 import { fetchWithAuth } from './api'
+import { useAuthStore } from '@/stores/auth-store'
+
+const API_URL = import.meta.env.VITE_API_URL ?? ''
 
 export type OsirisCase = {
   id: string
@@ -39,6 +42,15 @@ export type Assertion = {
   source_publisher: string | null
 }
 
+export type IngestResult = {
+  filename: string
+  sha256: string
+  pages: number
+  characters: number
+  counts: Record<string, number>
+  in_graph: boolean
+}
+
 export type CaseCreate = {
   title: string
   purpose: string
@@ -64,6 +76,26 @@ export const caseService = {
       `/api/cases/${caseId}/assertions?entity_id=${encodeURIComponent(entityId)}`,
       { method: 'GET' }
     )
+  },
+  uploadDocument: async (caseId: string, file: File, sketchId?: string): Promise<IngestResult> => {
+    const body = new FormData()
+    body.append('file', file)
+    if (sketchId) body.append('sketch_id', sketchId)
+    return fetchWithAuth(`/api/cases/${caseId}/documents`, { method: 'POST', body })
+  },
+  // Il rapporto è un file: si scarica con il token e si consegna al browser.
+  downloadReport: async (caseId: string, filename: string): Promise<void> => {
+    const token = useAuthStore.getState().token
+    const response = await fetch(`${API_URL}/api/cases/${caseId}/report`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    })
+    if (!response.ok) throw new Error(`Rapporto non disponibile (${response.status})`)
+    const url = URL.createObjectURL(await response.blob())
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    link.click()
+    URL.revokeObjectURL(url)
   },
   audit: async (caseId: string): Promise<AuditEntry[]> => {
     return fetchWithAuth(`/api/cases/${caseId}/audit`, { method: 'GET' })

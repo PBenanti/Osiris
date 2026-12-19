@@ -43,3 +43,9 @@ def client(db_session):
     app.dependency_overrides[get_db] = lambda: db_session
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def osiris_archive(tmp_path, monkeypatch):
+    """Archived source copies go to a throwaway folder, not the repository."""
+    monkeypatch.setenv("OSIRIS_ARCHIVE_DIR", str(tmp_path / "osiris-archive"))

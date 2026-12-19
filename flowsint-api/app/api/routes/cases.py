@@ -5,12 +5,15 @@ from datetime import date, datetime
 from typing import List, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
-from flowsint_core.core.models import Profile
+from flowsint_core.core.documents import UnsupportedDocument, ingest
+from flowsint_core.core.graph import create_graph_service
+from flowsint_core.core.models import Profile, Sketch
 from flowsint_core.core.postgre_db import get_db
 from flowsint_core.core.services import (
     NotFoundError,
@@ -18,6 +21,7 @@ from flowsint_core.core.services import (
     create_investigation_service,
 )
 from osiris_core import CaseNotCollectable, OsirisError, Store
+from osiris_core.report import build_report
 
 router = APIRouter()
 
@@ -201,3 +205,77 @@ def get_assertions(
             row.source_publisher = a.source.publisher
         out.append(row)
     return out
+
+
+class IngestRead(BaseModel):
+    filename: str
+    sha256: str
+    pages: int
+    characters: int
+    counts: dict[str, int]
+    in_graph: bool
+
+
+def get_sketch_graph(sketch_id: str):
+    return create_graph_service(sketch_id=sketch_id, enable_batching=False)
+
+
+@router.post("/{case_id}/documents", response_model=IngestRead)
+async def upload_document(
+    case_id: str,
+    file: UploadFile = File(...),
+    sketch_id: Optional[UUID] = Form(None),
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    """Archivia un documento come fonte del caso e ne registra le menzioni.
+    Con `sketch_id`, le entità riconosciute compaiono anche nel grafo."""
+    case = _owned_case(db, store, current_user, case_id, "update")
+    graph = None
+    if sketch_id is not None:
+        sketch = db.get(Sketch, sketch_id)
+        if sketch is None or str(sketch.investigation_id) != case.investigation_id:
+            raise HTTPException(status_code=404, detail="Sketch not found")
+        graph = get_sketch_graph(str(sketch_id))
+    content = await file.read()
+    try:
+        result = ingest(
+            store,
+            case_id,
+            file.filename or "documento",
+            content,
+            graph=graph,
+            media_type=file.content_type or "",
+        )
+    except UnsupportedDocument as e:
+        raise HTTPException(status_code=415, detail=str(e))
+    except CaseNotCollectable as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    return IngestRead(
+        filename=file.filename or "documento",
+        sha256=result.sha256,
+        pages=result.pages,
+        characters=result.characters,
+        counts=result.counts,
+        in_graph=graph is not None,
+    )
+
+
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+@router.get("/{case_id}/report")
+def download_report(
+    case_id: str,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    """Rapporto del caso in DOCX, con le fonti in nota."""
+    _owned_case(db, store, current_user, case_id, "read")
+    return Response(
+        content=build_report(store, case_id),
+        media_type=DOCX,
+        headers={"Content-Disposition": 'attachment; filename="rapporto.docx"'},
+    )

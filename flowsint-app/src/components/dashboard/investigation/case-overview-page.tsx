@@ -21,6 +21,7 @@ export function CaseOverviewPage({ investigation }: CaseOverviewPageProps) {
             investigationId={investigation.id}
             title={investigation.name}
             canEdit={canEdit}
+            sketches={investigation.sketches}
           />
           <SketchesSection sketches={investigation.sketches} canCreate={canCreate} />
           <AnalysesSection analyses={investigation.analyses} canCreate={canCreate} />

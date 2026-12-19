@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -21,6 +21,13 @@ function formatDate(value: string): string {
 
 function formatDateTime(value: string): string {
   return new Date(value).toLocaleString('it-IT')
+}
+
+const MENTION_LABEL: Record<string, string> = {
+  organization: 'organizzazioni',
+  domain: 'domini',
+  ip: 'indirizzi IP',
+  date: 'date'
 }
 
 function count(n: number, one: string, many: string): string {
@@ -51,17 +58,20 @@ type CaseSectionProps = {
   investigationId: string
   title: string
   canEdit: boolean
+  sketches?: { id: string; title: string }[]
 }
 
 // Osiris: la dichiarazione di finalità e scadenza che autorizza la raccolta.
 // Senza un caso aperto l'API rifiuta ogni lancio di arricchitori e flussi.
-export function CaseSection({ investigationId, title, canEdit }: CaseSectionProps) {
+export function CaseSection({ investigationId, title, canEdit, sketches = [] }: CaseSectionProps) {
   const queryClient = useQueryClient()
   const caseKey = ['osiris-case', investigationId]
   const [purpose, setPurpose] = useState('')
   const [scope, setScope] = useState('')
   const [retainUntil, setRetainUntil] = useState(inDays(90))
   const [showAudit, setShowAudit] = useState(false)
+  const [sketchId, setSketchId] = useState('')
+  const fileInput = useRef<HTMLInputElement>(null)
 
   const { data: current, isLoading } = useQuery({
     queryKey: caseKey,
@@ -89,6 +99,28 @@ export function CaseSection({ investigationId, title, canEdit }: CaseSectionProp
       queryClient.invalidateQueries({ queryKey: caseKey })
       toast.success('Caso chiuso: la raccolta è sospesa.')
     },
+    onError: (e: Error) => toast.error(e.message)
+  })
+
+  const upload = useMutation({
+    mutationFn: (file: File) =>
+      caseService.uploadDocument(current!.id, file, sketchId || undefined),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: caseKey })
+      queryClient.invalidateQueries({ queryKey: ['osiris-audit', current?.id] })
+      const found = Object.entries(result.counts)
+        .map(([kind, n]) => `${n} ${MENTION_LABEL[kind] ?? kind}`)
+        .join(', ')
+      toast.success(
+        `«${result.filename}» archiviato (${count(result.pages, 'pagina', 'pagine')}). ` +
+          (found ? `Riconosciuti: ${found}.` : 'Nessuna entità riconosciuta.')
+      )
+    },
+    onError: (e: Error) => toast.error(e.message)
+  })
+
+  const report = useMutation({
+    mutationFn: () => caseService.downloadReport(current!.id, `Rapporto ${title}.docx`),
     onError: (e: Error) => toast.error(e.message)
   })
 
@@ -181,6 +213,14 @@ export function CaseSection({ investigationId, title, canEdit }: CaseSectionProp
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={report.isPending}
+            onClick={() => report.mutate()}
+          >
+            Rapporto DOCX
+          </Button>
           <Button variant="ghost" size="sm" onClick={() => setShowAudit((v) => !v)}>
             {showAudit ? 'Nascondi registro' : 'Registro'}
           </Button>
@@ -196,6 +236,45 @@ export function CaseSection({ investigationId, title, canEdit }: CaseSectionProp
           )}
         </div>
       </div>
+      {canEdit && current.collectable && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-3">
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".pdf,.docx,.txt,.md,.html,.htm"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              if (file) upload.mutate(file)
+              e.target.value = ''
+            }}
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={upload.isPending}
+            onClick={() => fileInput.current?.click()}
+          >
+            {upload.isPending ? 'Lettura in corso…' : 'Carica un documento'}
+          </Button>
+          <select
+            aria-label="Sketch in cui inserire le entità riconosciute"
+            className="h-8 rounded-md border bg-transparent px-2 text-xs text-foreground"
+            value={sketchId}
+            onChange={(e) => setSketchId(e.target.value)}
+          >
+            <option value="">Solo archivio e asserzioni</option>
+            {sketches.map((sketch) => (
+              <option key={sketch.id} value={sketch.id}>
+                Aggiungi anche allo sketch «{sketch.title}»
+              </option>
+            ))}
+          </select>
+          <span className="text-xs text-muted-foreground">
+            PDF, DOCX, TXT, MD, HTML · max 25 MB
+          </span>
+        </div>
+      )}
       {showAudit && (
         <ul className="mt-4 max-h-64 space-y-1 overflow-auto border-t pt-3 text-xs">
           {(audit ?? []).map((entry) => {

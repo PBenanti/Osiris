@@ -384,6 +384,26 @@ class Store:
             s.flush()
             return a
 
+    def sources(self, case_id: str) -> list[Source]:
+        with self._read() as s:
+            return list(
+                s.scalars(
+                    select(Source)
+                    .where(Source.case_id == case_id)
+                    .order_by(Source.retrieved_at, Source.id)
+                )
+            )
+
+    def assertions(self, case_id: str) -> list[Assertion]:
+        with self._read() as s:
+            return list(
+                s.scalars(
+                    select(Assertion)
+                    .where(Assertion.case_id == case_id)
+                    .order_by(Assertion.entity_id, Assertion.collected_at)
+                )
+            )
+
     def stats(self, case_id: str) -> dict[str, int]:
         with self._read() as s:
             count = lambda col: s.scalar(  # noqa: E731

@@ -122,3 +122,98 @@ def test_assertions_are_read_with_their_source(client, db_session):
     assert rows[0]["source_url"] == "https://example.org/reg"
     assert rows[0]["schema_name"] == "Company"
     assert (stats["n_assertions"], stats["n_entities"], stats["n_sources"]) == (1, 1, 1)
+
+
+TEXT = b"La Alfa Costruzioni S.p.A. usa alfa-costruzioni.it dal 12 marzo 2024."
+
+
+def _with_sketch(client, db_session):
+    from flowsint_core.core.models import Sketch
+
+    headers, url = _seed(db_session)
+    case = client.post(url, json=PAYLOAD, headers=headers).json()
+    sketch = Sketch(
+        id=uuid.uuid4(), title="Board", investigation_id=uuid.UUID(url.split("/")[-1])
+    )
+    db_session.add(sketch)
+    db_session.commit()
+    return headers, case, str(sketch.id)
+
+
+def test_a_document_is_archived_and_its_mentions_recorded(
+    client, db_session, monkeypatch
+):
+    from unittest.mock import MagicMock
+
+    graph = MagicMock()
+    monkeypatch.setattr("app.api.routes.cases.get_sketch_graph", lambda _id: graph)
+    headers, case, sketch_id = _with_sketch(client, db_session)
+
+    res = client.post(
+        f"/api/cases/{case['id']}/documents",
+        files={"file": ("verbale.txt", TEXT, "text/plain")},
+        data={"sketch_id": sketch_id},
+        headers=headers,
+    )
+
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["counts"] == {"organization": 1, "domain": 1, "date": 1}
+    assert body["in_graph"] is True and len(body["sha256"]) == 64
+    assert graph.create_node_from_flowsint_type.call_count == 3
+    rows = client.get(
+        f"/api/cases/{case['id']}/assertions",
+        params={"entity_id": "organization:Alfa Costruzioni S.p.A."},
+        headers=headers,
+    ).json()
+    assert [(r["prop"], r["value"]) for r in rows] == [("mentioned_in", "verbale.txt")]
+    assert rows[0]["source_url"] == "upload:verbale.txt"
+
+
+def test_document_upload_refusals(client, db_session):
+    headers, case, _ = _with_sketch(client, db_session)
+    url = f"/api/cases/{case['id']}/documents"
+    stranger, _ = _seed(db_session)
+
+    wrong_type = client.post(url, files={"file": ("a.exe", b"x")}, headers=headers)
+    other_sketch = client.post(
+        url,
+        files={"file": ("a.txt", TEXT)},
+        data={"sketch_id": str(uuid.uuid4())},
+        headers=headers,
+    )
+    forbidden = client.post(url, files={"file": ("a.txt", TEXT)}, headers=stranger)
+    client.post(f"/api/cases/{case['id']}/close", headers=headers)
+    closed = client.post(url, files={"file": ("a.txt", TEXT)}, headers=headers)
+
+    assert wrong_type.status_code == 415
+    assert other_sketch.status_code == 404
+    assert forbidden.status_code == 403
+    assert closed.status_code == 409
+
+
+def test_the_report_downloads_as_a_word_file(client, db_session):
+    import io
+    import zipfile
+
+    headers, case, _ = _with_sketch(client, db_session)
+    client.post(
+        f"/api/cases/{case['id']}/documents",
+        files={"file": ("verbale.txt", TEXT)},
+        headers=headers,
+    )
+    stranger, _ = _seed(db_session)
+
+    res = client.get(f"/api/cases/{case['id']}/report", headers=headers)
+
+    assert res.status_code == 200
+    assert res.headers["content-type"].endswith("wordprocessingml.document")
+    with zipfile.ZipFile(io.BytesIO(res.content)) as archive:
+        document = archive.read("word/document.xml").decode()
+        notes = archive.read("word/footnotes.xml").decode()
+    assert "Alfa Costruzioni S.p.A." in document
+    assert "verbale.txt" in notes
+    assert (
+        client.get(f"/api/cases/{case['id']}/report", headers=stranger).status_code
+        == 403
+    )
