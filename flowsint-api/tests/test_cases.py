@@ -269,3 +269,26 @@ def test_hypotheses_are_listed_and_reviewed(client, db_session):
         headers=headers,
     ).json()
     assert ("rel:SAME_AS", "inference") in [(h["prop"], h["kind"]) for h in history]
+
+
+def test_the_timeline_lists_dated_assertions_in_order(client, db_session):
+    headers, case, _ = _with_sketch(client, db_session)
+    client.post(
+        f"/api/cases/{case['id']}/documents",
+        files={"file": ("verbale.txt", TEXT + b" Poi il 01/02/2023.")},
+        headers=headers,
+    )
+    stranger, _ = _seed(db_session)
+
+    res = client.get(f"/api/cases/{case['id']}/timeline", headers=headers)
+
+    assert res.status_code == 200
+    assert [(e["day"], e["what"], e["entity_id"]) for e in res.json()] == [
+        ("2023-02-01", "data citata", "file:verbale.txt"),
+        ("2024-03-12", "data citata", "file:verbale.txt"),
+    ]
+    assert res.json()[0]["source"] == "documento caricato"
+    assert (
+        client.get(f"/api/cases/{case['id']}/timeline", headers=stranger).status_code
+        == 403
+    )

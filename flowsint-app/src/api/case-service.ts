@@ -56,6 +56,16 @@ export type IngestResult = {
   in_graph: boolean
 }
 
+export type TimelineEvent = {
+  day: string
+  entity_id: string
+  schema_name: string
+  what: string
+  kind: 'fact' | 'inference' | 'hypothesis'
+  note: string
+  source: string
+}
+
 export type CaseCreate = {
   title: string
   purpose: string
@@ -117,6 +127,9 @@ export const caseService = {
       method: 'POST',
       body: JSON.stringify({ confirmed, note })
     })
+  },
+  timeline: async (caseId: string): Promise<TimelineEvent[]> => {
+    return fetchWithAuth(`/api/cases/${caseId}/timeline`, { method: 'GET' })
   },
   audit: async (caseId: string): Promise<AuditEntry[]> => {
     return fetchWithAuth(`/api/cases/${caseId}/audit`, { method: 'GET' })

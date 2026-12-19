@@ -150,6 +150,30 @@ del nodo.
 Da ricordare: le controllanti di GLEIF sono quelle del **consolidamento
 contabile** dichiarate dall'entità stessa, non la titolarità effettiva.
 
+## Modulo 2: infrastruttura
+
+Tre arricchitori sui domini, su servizi pubblici e senza chiave, che archiviano
+la risposta grezza come fonte:
+
+| Arricchitore | Fonte | Che cosa aggiunge al dominio |
+| --- | --- | --- |
+| `domain_to_registration` | RDAP, tramite rdap.org | date di registrazione, scadenza e ultimo aggiornamento, stato, server dei nomi; il registrar come nodo Organization (`REGISTERED_THROUGH`) |
+| `domain_to_certificates` | Certificate Transparency, tramite crt.sh | i sottodomini nominati nei certificati (fino a 300), con prima e ultima emissione; le autorità emittenti |
+| `domain_to_archive` | Wayback Machine | prima e ultima cattura della pagina iniziale, con gli indirizzi delle copie, e gli anni con catture |
+
+I contatti dell'intestatario presenti in RDAP non vengono letti. Alcuni
+registri nazionali non offrono RDAP: in quel caso l'arricchitore lo segnala e
+non restituisce nulla. Gli arricchitori di Flowsint su WHOIS, DNS e sottodomini
+restano disponibili, senza risposta grezza archiviata.
+
+## Cronologia
+
+«Cronologia» nel riquadro del caso mette in fila le asserzioni che portano una
+data: costituzione di una società, registrazione di un dominio, primo
+certificato, prima cattura in archivio, pubblicazione di un avviso, date citate
+nei documenti. Le ipotesi scartate restano fuori. La stessa tabella apre il
+rapporto DOCX. API: `GET /api/cases/{id}/timeline`.
+
 ## Vaglio delle ipotesi
 
 Le ricerche per nome (LEI, liste di sanzioni, appalti) e l'ingestione non

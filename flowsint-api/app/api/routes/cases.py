@@ -22,7 +22,7 @@ from flowsint_core.core.services import (
     create_investigation_service,
 )
 from osiris_core import CaseNotCollectable, OsirisError, Store
-from osiris_core.report import build_report
+from osiris_core.report import build_report, timeline
 
 router = APIRouter()
 
@@ -331,3 +331,27 @@ def download_report(
         media_type=DOCX,
         headers={"Content-Disposition": 'attachment; filename="rapporto.docx"'},
     )
+
+
+class EventRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    day: date
+    entity_id: str
+    schema_name: str = Field(validation_alias="schema")
+    what: str
+    kind: str
+    note: str
+    source: str
+
+
+@router.get("/{case_id}/timeline", response_model=List[EventRead])
+def get_timeline(
+    case_id: str,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_store),
+    current_user: Profile = Depends(get_current_user),
+):
+    """Le asserzioni datate del caso, in ordine di tempo."""
+    _owned_case(db, store, current_user, case_id, "read")
+    return timeline(store, case_id)

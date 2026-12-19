@@ -9,7 +9,7 @@ from xml.dom import minidom
 import pytest
 
 from osiris_core import Kind, Reliability, Store
-from osiris_core.report import build_report, source_note
+from osiris_core.report import build_report, source_note, timeline
 
 FUTURE = date.today() + timedelta(days=90)
 PURPOSE = "Verificare la catena di controllo della società Alfa S.p.A."
@@ -164,3 +164,67 @@ def test_reviewed_hypotheses_show_their_outcome(store):
     assert "Ipotesi scartata. offerente in → 1-2025 (motivo: omonimia)." in body
     assert "di cui 0 ancora da vagliare" in body
     assert "ipotesi confermata" in body and "ipotesi scartata" in body
+
+
+def test_the_timeline_orders_every_dated_assertion(store):
+    case = store.open_case("Alfa", PURPOSE, FUTURE)
+    src = store.add_source(case.id, "https://example.org/r", publisher="GLEIF")
+    store.assert_(
+        case.id, ALFA, "Organization", "founded", "1998-05-04", source_id=src.id
+    )
+    store.assert_(
+        case.id, ALFA, "Organization", "founded", "1998-05-04", source_id=src.id
+    )
+    store.assert_(case.id, ALFA, "Organization", "lei", "L1", source_id=src.id)
+    store.assert_(
+        case.id,
+        "domain:alfa.it",
+        "Domain",
+        "registered_on",
+        "1997-01-10",
+        source_id=src.id,
+    )
+    store.assert_(
+        case.id,
+        "file:v.txt",
+        "File",
+        "mentions_date",
+        "2024-03-12",
+        source_id=src.id,
+        note="p. 1: «il 12 marzo»",
+    )
+    store.assert_(
+        case.id,
+        ALFA,
+        "Organization",
+        "director",
+        "Bianchi",
+        source_id=src.id,
+        valid_from=date(2023, 7, 1),
+    )
+    store.assert_(case.id, ALFA, "Organization", "odd", "2024-99-99", source_id=src.id)
+    gone = store.assert_(
+        case.id, ALFA, "Organization", "sold_on", "2020-01-01", kind=Kind.HYPOTHESIS
+    )
+    store.review_hypothesis(case.id, gone.id, confirmed=False)
+
+    events = timeline(store, case.id)
+
+    assert [(e.day, e.entity_id, e.what) for e in events] == [
+        ("1997-01-10", "domain:alfa.it", "dominio registrato il"),
+        ("1998-05-04", ALFA, "costituita il"),
+        ("2023-07-01", ALFA, "director: Bianchi"),
+        ("2024-03-12", "file:v.txt", "data citata"),
+    ]
+    assert events[0].source == "GLEIF" and events[3].note == "p. 1: «il 12 marzo»"
+    body = text_of(parts(build_report(store, case.id))["word/document.xml"])
+    assert body.index("Cronologia") < body.index("Entità")
+    assert "10/01/1997" in body
+
+
+def test_a_case_without_dates_has_no_timeline_section(store):
+    case = store.open_case("Vuoto", PURPOSE, FUTURE)
+
+    assert timeline(store, case.id) == []
+    body = text_of(parts(build_report(store, case.id))["word/document.xml"])
+    assert "Cronologia" not in body

@@ -31,6 +31,11 @@ const MENTION_LABEL: Record<string, string> = {
   date: 'date'
 }
 
+function entityLabel(entityId: string): string {
+  const cut = entityId.indexOf(':')
+  return cut === -1 ? entityId : entityId.slice(cut + 1)
+}
+
 function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
 }
@@ -75,6 +80,7 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
   const [scope, setScope] = useState('')
   const [retainUntil, setRetainUntil] = useState(inDays(90))
   const [showAudit, setShowAudit] = useState(false)
+  const [showTimeline, setShowTimeline] = useState(false)
   const [sketchId, setSketchId] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -87,6 +93,12 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
     queryKey: ['osiris-audit', current?.id],
     queryFn: () => caseService.audit(current!.id),
     enabled: showAudit && !!current
+  })
+
+  const { data: events } = useQuery({
+    queryKey: ['osiris-timeline', current?.id, current?.n_assertions],
+    queryFn: () => caseService.timeline(current!.id),
+    enabled: showTimeline && !!current
   })
 
   const openCase = useMutation({
@@ -226,6 +238,9 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
           >
             Rapporto DOCX
           </Button>
+          <Button variant="ghost" size="sm" onClick={() => setShowTimeline((v) => !v)}>
+            {showTimeline ? 'Nascondi cronologia' : 'Cronologia'}
+          </Button>
           <Button variant="ghost" size="sm" onClick={() => setShowAudit((v) => !v)}>
             {showAudit ? 'Nascondi registro' : 'Registro'}
           </Button>
@@ -285,6 +300,27 @@ export function CaseSection({ investigationId, title, canEdit, sketches = [] }: 
         investigationId={investigationId}
         canReview={canEdit && current.collectable}
       />
+      {showTimeline && (
+        <div className="mt-4 border-t pt-3">
+          {(events ?? []).length === 0 ? (
+            <p className="text-xs text-muted-foreground">Nessun dato del caso porta una data.</p>
+          ) : (
+            <ul className="max-h-72 space-y-1 overflow-auto text-xs">
+              {(events ?? []).map((event, i) => (
+                <li key={i} className="flex gap-3 text-muted-foreground">
+                  <span className="shrink-0 tabular-nums">{formatDate(event.day)}</span>
+                  <span className="shrink-0 text-foreground">{entityLabel(event.entity_id)}</span>
+                  <span className="truncate">
+                    {event.what}
+                    {event.kind === 'hypothesis' && ' (ipotesi)'}
+                    {event.source && ` · ${event.source}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {showAudit && (
         <ul className="mt-4 max-h-64 space-y-1 overflow-auto border-t pt-3 text-xs">
           {(audit ?? []).map((entry) => {

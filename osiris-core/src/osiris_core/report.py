@@ -8,8 +8,10 @@ testo giustificato.
 from __future__ import annotations
 
 import io
+import re
 import zipfile
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import date, datetime
 from xml.sax.saxutils import escape
 
@@ -69,6 +71,22 @@ PROP = {
     "hash_sha256": "SHA-256",
     "mentioned_in": "citata in",
     "mentions_date": "data citata",
+    "registered_on": "dominio registrato il",
+    "expires_on": "registrazione in scadenza il",
+    "registration_updated_on": "registrazione aggiornata il",
+    "registrar": "registrar",
+    "registrar_iana_id": "identificativo IANA del registrar",
+    "registration_status": "stato della registrazione",
+    "nameservers": "server dei nomi",
+    "certificate_issuers": "autorità emittenti dei certificati",
+    "certificates_logged": "certificati registrati",
+    "certificate_first_issued": "primo certificato emesso il",
+    "certificate_last_issued": "ultimo certificato emesso il",
+    "archive_first_capture": "prima cattura in archivio",
+    "archive_first_capture_url": "indirizzo della prima cattura",
+    "archive_last_capture": "ultima cattura in archivio",
+    "archive_last_capture_url": "indirizzo dell’ultima cattura",
+    "archive_years": "anni con catture",
 }
 REL = {
     "RESOLVES_TO": "risolve in",
@@ -79,6 +97,8 @@ REL = {
     "HAS_ULTIMATE_PARENT": "controllante ultima",
     "TENDERED_IN": "offerente in",
     "BUYER_IN": "stazione appaltante in",
+    "HAS_SUBDOMAIN": "sottodominio",
+    "REGISTERED_THROUGH": "registrato tramite",
 }
 ACTION = {
     "open_case": "caso aperto",
@@ -144,6 +164,66 @@ def _heading(kind: Kind, review: str | None) -> str | None:
     if kind is Kind.HYPOTHESIS and review == "rejected":
         return "Ipotesi scartata"
     return KIND_TITLE[kind]
+
+
+# ---- cronologia ------------------------------------------------------------
+
+_ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+@dataclass
+class Event:
+    day: str  # AAAA-MM-GG
+    entity_id: str
+    schema: str
+    prop: str
+    what: str
+    kind: str
+    note: str
+    source: str
+
+
+def timeline(store: Store, case_id: str) -> list[Event]:
+    """Le asserzioni del caso che portano una data, in ordine di tempo.
+
+    Entra ogni proprietà il cui valore è una data (costituzione, registrazione
+    di un dominio, pubblicazione di un avviso, data citata in un documento) e
+    ogni asserzione con un inizio di validità. Le ipotesi scartate restano
+    fuori."""
+    sources = {s.id: s for s in store.sources(case_id)}
+    seen: set[tuple[str, str, str]] = set()
+    events: list[Event] = []
+    for a in store.assertions(case_id):
+        if a.review == "rejected":
+            continue
+        if _ISO_DAY.match(a.value or ""):
+            day, what = a.value, PROP.get(a.prop, a.prop)
+        elif a.valid_from:
+            day, what = a.valid_from.isoformat(), _claim(a)
+        else:
+            continue
+        try:
+            date.fromisoformat(day)
+        except ValueError:
+            continue
+        key = (day, a.entity_id, a.prop)
+        if key in seen:
+            continue
+        seen.add(key)
+        source = sources.get(a.source_id) if a.source_id else None
+        events.append(
+            Event(
+                day=day,
+                entity_id=a.entity_id,
+                schema=a.schema,
+                prop=a.prop,
+                what=what,
+                kind=a.kind.value,
+                note=a.note,
+                source=(source.publisher or source.url) if source else "",
+            )
+        )
+    return sorted(events, key=lambda e: (e.day, e.entity_id.casefold(), e.prop))
 
 
 # ---- OOXML -----------------------------------------------------------------
@@ -407,6 +487,23 @@ def build_report(store: Store, case_id: str, today: date | None = None) -> bytes
     )
     chain = "integra" if store.verify_audit() else "ALTERATA"
     doc.add(f"Catena del registro delle interrogazioni: {chain}.")
+
+    events = timeline(store, case_id)
+    if events:
+        doc.add("Cronologia", "Heading1")
+        doc.table(
+            ["Data", "Entità", "Evento", "Fonte"],
+            [
+                [
+                    _day(date.fromisoformat(e.day)),
+                    _label(e.entity_id),
+                    e.what + (" (ipotesi)" if e.kind == "hypothesis" else ""),
+                    e.source,
+                ]
+                for e in events
+            ],
+            [1300, 2700, 3000, 2072],
+        )
 
     doc.add("Entità", "Heading1")
     if not assertions:
